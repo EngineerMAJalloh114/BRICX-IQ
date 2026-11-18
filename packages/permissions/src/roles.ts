@@ -66,6 +66,7 @@ export const VIEWER_DENIED: Readonly<Record<string, string>> = Object.freeze({
   "org.audit": "the audit log is the auditor's",
   "org.session": "other users' sessions",
   "org.access_grant": "elevations are an administrator's view",
+  "org.domain": "e-mail domain claims are an administrator's view (ADR 0086)",
   "project.member": "no member keys (owner ruling 2026-11-10)",
   "field.attendance": "workers' personal data (P10-04)",
   "supply.purchase_order": "prices and supplier terms are commercial data",
@@ -100,6 +101,9 @@ export const ROLES: Readonly<Record<RoleId, readonly CatalogueKey[]>> =
       "org.access_grant.revoke.org",
       "org.region_config.read.org",
       "org.region_config.update.org",
+      // P6-06d (ADR 0086, D6): the owner alone among the system roles.
+      "org.domain.read.org",
+      "org.domain.manage.org",
       "project.project.create.org",
       "project.project.read.org",
       "project.project.update.org",
@@ -464,6 +468,8 @@ export const ROLES: Readonly<Record<RoleId, readonly CatalogueKey[]>> =
       "org.audit.export.org",
       "org.session.read.org",
       "org.access_grant.read.org",
+      // P6-06d (ADR 0086): the auditor reads every resource (ruling 4d).
+      "org.domain.read.org",
       "project.project.read.org",
       "project.site.read.org",
       "project.member.read.org",

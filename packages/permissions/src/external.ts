@@ -41,6 +41,7 @@ export const EXTERNAL_ORG_DENIED: Readonly<Record<string, string>> =
     "org.audit": "the audit log is the organisation's own",
     "org.session": "other users' sessions",
     "org.access_grant": "elevations are an administrator's view",
+    "org.domain": "e-mail domain claims are the organisation's own (ADR 0086)",
     "org.region_config":
       "read only: the configuration is changed by the organisation",
     "project.project":

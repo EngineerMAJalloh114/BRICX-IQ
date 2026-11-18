@@ -105,6 +105,17 @@ export const RESOURCES = Object.freeze({
     appendOnly: false,
     actions: { read: O, update: O },
   },
+  // P6-06d (ADR 0086, owner ruling D6): the organisation's e-mail domain
+  // claims (DNS TXT verification). manage claims, re-checks and removes a
+  // domain; it is admin-class, so it requires MFA (MFA_ADMIN_PERMISSIONS).
+  // Org scope only; not synced.
+  "org.domain": {
+    level: "org",
+    createdBy: false,
+    synced: false,
+    appendOnly: false,
+    actions: { read: O, manage: O },
+  },
   "project.project": {
     level: "project",
     createdBy: true,

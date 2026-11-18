@@ -26,6 +26,8 @@
       "org.access_grant.revoke.org",
       "org.region_config.read.org",
       "org.region_config.update.org",
+      "org.domain.read.org",
+      "org.domain.manage.org",
       "project.project.create.org",
       "project.project.read.org",
       "project.project.update.org",
@@ -221,6 +223,20 @@
       {
         "action": "update",
         "subject": "org.region_config",
+        "conditions": {
+          "orgId": "00000000-0000-7000-8000-000000000001"
+        }
+      },
+      {
+        "action": "read",
+        "subject": "org.domain",
+        "conditions": {
+          "orgId": "00000000-0000-7000-8000-000000000001"
+        }
+      },
+      {
+        "action": "manage",
+        "subject": "org.domain",
         "conditions": {
           "orgId": "00000000-0000-7000-8000-000000000001"
         }
@@ -3987,6 +4003,7 @@
       "org.audit.export.org",
       "org.session.read.org",
       "org.access_grant.read.org",
+      "org.domain.read.org",
       "project.project.read.org",
       "project.site.read.org",
       "project.member.read.org",
@@ -4065,6 +4082,13 @@
       {
         "action": "read",
         "subject": "org.access_grant",
+        "conditions": {
+          "orgId": "00000000-0000-7000-8000-000000000001"
+        }
+      },
+      {
+        "action": "read",
+        "subject": "org.domain",
         "conditions": {
           "orgId": "00000000-0000-7000-8000-000000000001"
         }
