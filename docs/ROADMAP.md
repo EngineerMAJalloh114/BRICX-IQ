@@ -522,9 +522,27 @@ Also (P4 exit, architect rulings 2026-10-18): these apply to whichever task meet
 - [x] **P6-06c — Ownership transfer and bulk invitations** 🔒 (after P6-06b; ADR 0085; migration 0015) — ownership transfer with explicit confirmation, step-up re-authentication (`acr` `mfa` and a fresh `auth_time`) and a full audit trail; bulk invite as a background job.
   Also (owner condition C4, 2026-11-11): the owner is the role with `system_key = 'owner'` (a custom all-keys role cannot start a transfer, tested); `auth_time` fails closed (missing, non-numeric, or in the future beyond the skew = 401); the live Keycloak `auth_time` test is the first red test, and if `auth_time` does not advance on step-up the thread stops and brings the realm change to the owner; `app.mfa_state()` v4 is recomputed at start, cancel and expiry; accept runs under the org lock.
   Also (owner answer Q2 and condition C5): the API runs `holdsAll` on every row at submit; the worker re-checks only that the inviter is still an active member; an inviter demoted between submit and the worker run leaves an invitation that accept refuses and revokes (`inviter_lacks_rights`), documented and tested.
-- [ ] **P6-06d — E-mail domain verification** 🔒 (after P6-06c; ADR 0086, reserved; migration 0016 and directory migration 0001)
+- [x] **P6-06d — E-mail domain verification** 🔒 (after P6-06c; ADR 0086; migration 0016 and directory migration 0001)
   Also (from P6-01, moved from P6-06 by the owner 2026-11-10, owner condition C3, ADR 0071): an e-mail domain used to route members (`directory.org_email_domains`) is written only after DNS TXT verification, and never for a free-mail domain on the denylist; until a domain is verified, members sign in by organisation slug.
   Also (owner condition C6 and answer Q8, 2026-11-11): exact domain only, no subdomains; IDN to punycode and lower case before any compare; a dedicated directory role for the worker with EXECUTE on `claim_domain` and `release_domain` only, no table rights, its own credential (P13-01 Also line).
+  Touches: `packages/db` (migration 0016, directory migration 0001, `@bricx/db/domains`), `packages/permissions` (`org.domain`), `packages/config` (`@bricx/config/domains`), `apps/api` (module `domains`), `apps/worker` (queue `domains`), `infrastructure/docker` (role `directory_domain_writer`)
+  Done when (task plan approved 2026-11-16 with rulings D1–D10 and conditions 1–10; architect decisions 1 and 2 and the test diff approved 2026-11-18): each item has a red-first test (ADR 0086 maps each to its tests):
+  - DW1 normalisation: IDN to punycode, lower case, one trailing dot, the length limits, IP literals, single labels, reserved suffixes and free-mail domains refused; the resolve route uses the same normaliser.
+  - DW2 claim route: 201 with a 32-byte token, idempotent replay, duplicate, count limits and the daily quota, 403 without the key, step-up at `acr` `pwd`, external members denied.
+  - DW3 verification: both configured resolvers must see the exact token; one resolver, another org's token or a different case stays pending; chunked TXT joined; NXDOMAIN and no data absent; SERVFAIL and timeout transient; at most 50 records and 4 KB read.
+  - DW4 directory role: `directory_domain_writer` executes `claim_domain()` and `release_domain()` only, reads or writes no table, cannot connect to a cell; `held_elsewhere` carries no org id; release removes only the holder's row.
+  - DW5 contest: two cells, one directory: the first verifier holds the domain, the other is `failed/held_elsewhere` and is never told who holds it; resolve answers the holder's cell.
+  - DW6 release: removal, organisation archive, and 3 scheduled definitive failures spanning at least 14 days release the directory row; transient answers never do.
+  - DW7 expiry: a pending claim past 7 days fails as expired at the database clock (`clock_timestamp()` after the lock, before the directory call), lazily in the API and in the sweep.
+  - DW8 SSRF and abuse: no DNS question for refused input; resolvers only from config, two distinct public addresses in production; manual cooldown and daily cap; queue `domains` runs one job at a time under a 1 job/s limiter.
+  - DW9 audit and logs: one audit event per transition; no token in audit, outbox payloads or log lines.
+  - DW10 RLS and grants: `bricx.org_domains` is a registered tenant table (FORCE RLS, cross-org access refused), column grants only, no DELETE, guard P606E.
+  - DW11 permissions: `org.domain.read` and `org.domain.manage`; `org.domain.manage` is an MFA admin key (`app.mfa_admin_keys()`); not an external key; existing auditor roles gain `org.domain.read` (ruling 4d).
+  - DW12 migrations: 0016 and directory 0001 apply forward-only on a database with data; `pnpm db:seed` twice stays idempotent.
+  - DW13 re-verification: only scheduled definitive failures count, a success clears them, a manual check never counts or moves a schedule.
+  - DW14 races: a claim removed or archived while its check ran is released; a crash or a directory failure between the two databases leaves the claim pending and the retry settles it.
+  - DW15 one organisation's pending claim never blocks another's.
+  Verify: `pnpm verify && pnpm test:integration && pnpm i18n:check`.
 - [x] **P6-07 — Capability alignment and extensibility ADR (docs only)** (design ADR; ADR 0082 records the approved map; decided in ADR 0083)
   Goal: fix, before P8-01 freezes the sync schema, the extension points every later module uses.
   Touches: `docs/adr/` (one ADR, next free number), `docs/STACK.md` (additive), `docs/security/threat-model.md`
@@ -540,6 +558,9 @@ Also (P4 exit, architect rulings 2026-10-18): these apply to whichever task meet
   Exit criteria P6: two orgs in two cells fully isolated; effective-config resolver tested for every overridable field; `pnpm db:seed` run twice is idempotent; a new developer goes from clone to running API health check with `pnpm i && pnpm dev:up && pnpm db:migrate && pnpm db:seed` (ADR 0040).
 - [x] **P6-07b — Extension-point amendments and status colours (docs only)** (ADR 0083 amendment 2026-11-11) — the author-chain rule for activating an approval policy, custom fields hold no secrets, SI recomputed on upload, webhook URL and egress rules; the approved status-colour tokens in `docs/brand/BRAND.md`; Also lines on P7-02, P13-01, P26-01, P26-02, P26-04.
   Done when: no code, migration or dependency change; `pnpm verify` green.
+- [ ] **P6-08 — Two-cell isolation proof (tests only)** (after P6-06d; approved by the owner 2026-11-16 with the P6-06d plan) — the P6 exit criterion "two orgs in two cells fully isolated" gets its own test: two cell databases, two API instances and one directory, through a harness in shared test support.
+  Done when: an organisation in each cell reads and writes only its own rows through its own API, and neither API reaches the other cell's database; a claim of the same e-mail domain through the second API returns `held_elsewhere`; resolve still answers the holder; a leak found here stops the task and goes to the owner.
+  Verify: `pnpm verify && pnpm test:integration`.
 
 ---
 
@@ -788,6 +809,7 @@ For each module below Claude Code uses `/new-module`, then: schema + migration (
   Also (from P6-05f, ADR 0082): caching conventions are written down: Valkey keyspaces carry the organisation id where data is tenant data, TTLs are stated, HTTP cache headers never allow a shared cache to store an authenticated response, and a test proves one tenant cannot read another tenant's cached value.
   Also (from P6-06b, ADR 0084, C7): any later index on `bricx.audit_events` is built `CREATE INDEX CONCURRENTLY` outside a transaction; the migrator runs one transaction per migration today, so this needs a migrator change (a marked non-transactional migration) before the first such index.
   Also (from P6-06d planning, owner condition C6, ADR 0084): the worker gets its own directory credential, a role with EXECUTE on `directory.claim_domain()` and `directory.release_domain()` only and no table rights.
+  Also (from P6-06d, owner condition 5, ADR 0086 R4): legal review before production of keeping an e-mail domain (which can be personal data) in the append-only audit chain and, for 24 h, in the idempotency store with its verification token; erasure follows the P14-05 decision. The worker's `DNS_RESOLVERS` are two distinct public resolver addresses per environment.
 - [ ] **P13-02 — Container images** — multi-stage Dockerfiles (distroless/node for api/worker), non-root, Trivy scan in CI, SBOM (Syft), images signed (cosign).
   Also (from P4-01, P4 plan D6, ADR 0051): when `api` and `worker` are added to the compose stack, they declare `depends_on: s3-init: condition: service_completed_successfully` (ADR 0036); decide whether the image keeps `apps/api`'s `.js`→`.ts` resolve hook or bundles the workspace packages.
   Also (from P4-03, ADR 0053): set Fastify `trustProxy` for the load balancer; otherwise `request.ip`, and with it the request context's (and the audit log's) ip, is the load balancer's address. (Done in P6-05d, ADR 0080: `TRUST_PROXY`, required in production; deploy `hops:2`.)
