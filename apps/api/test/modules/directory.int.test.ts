@@ -172,4 +172,15 @@ describe("GET /v1/directory/resolve: an IDN e-mail domain (P6-06d)", () => {
     );
     expect(invalid.status).toBe(422);
   });
+
+  test("exact domain only: a subdomain of a verified domain is not routed by it (owner condition C6, S16)", async () => {
+    const unknown = await resolve("email_domain=nobody.example");
+    expect(unknown.status).toBe(404);
+    expect(await resolve("email_domain=mail.beta.example")).toEqual(unknown);
+    expect(
+      await resolve(
+        `email_domain=${encodeURIComponent("mail.bücher-bau.example")}`,
+      ),
+    ).toEqual(unknown);
+  });
 });
