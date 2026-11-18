@@ -7,8 +7,12 @@
 // REVOCATION_TTL_SECONDS. P6-06 (ADR 0077): the invitation sender's
 // CELL_ID (the token's cell prefix, the API's rule), INVITE_LINK_BASE (the
 // app origin the link opens), MAILPIT_URL (development only: production
-// refuses it) and EMAIL_FROM. Later tasks add worker keys here (SES at
-// P12, ClamAV at P8).
+// refuses it) and EMAIL_FROM. P6-06d (ADR 0086): DNS_RESOLVERS (two or
+// more distinct resolvers, both must see a domain's token; public only in
+// production) and DIRECTORY_DOMAIN_DATABASE_URL (directory_domain_writer:
+// EXECUTE on directory.claim_domain and release_domain only); production
+// requires both; absent elsewhere, no domain check runs (fail closed).
+// Later tasks add worker keys here (SES at P12, ClamAV at P8).
 import { z } from "zod";
 import {
   type ConfigProblem,
@@ -18,6 +22,7 @@ import {
   parseOrThrow,
   readDeclared,
 } from "./load.js";
+import { type DnsResolver, parseDnsResolvers } from "./domains.js";
 import { Secret } from "./secret.js";
 import {
   cellId,
@@ -91,6 +96,34 @@ function invitationProblems(
   return problems;
 }
 
+/**
+ * P6-06d (ADR 0086, D3, C6): DNS_RESOLVERS must parse (two distinct
+ * addresses; public and port-less in production) and production requires
+ * both domain keys.
+ */
+function domainProblems(
+  raw: Readonly<Record<string, unknown>>,
+): ConfigProblem[] {
+  const production = raw.NODE_ENV === "production";
+  const problems: ConfigProblem[] = [];
+  const resolvers = raw.DNS_RESOLVERS;
+  if (typeof resolvers === "string") {
+    const parsed = parseDnsResolvers(resolvers, production);
+    if ("code" in parsed) {
+      problems.push({ key: "DNS_RESOLVERS", code: parsed.code });
+    }
+  } else if (production) {
+    problems.push({ key: "DNS_RESOLVERS", code: "required_in_production" });
+  }
+  if (production && raw.DIRECTORY_DOMAIN_DATABASE_URL === undefined) {
+    problems.push({
+      key: "DIRECTORY_DOMAIN_DATABASE_URL",
+      code: "required_in_production",
+    });
+  }
+  return problems;
+}
+
 const workerShape = {
   ...serverShape,
   // bricx_relay (ADR 0056): SELECT and the delivery columns of bricx.outbox.
@@ -121,6 +154,11 @@ const workerShape = {
   INVITE_LINK_BASE: z.string().refine(isOriginUrl, { error: "", abort: true }),
   MAILPIT_URL: httpUrl().optional(),
   EMAIL_FROM: z.email().max(254).optional(),
+  // P6-06d (ADR 0086): domain verification (domainProblems() checks them).
+  DNS_RESOLVERS: z.string().max(512).optional(),
+  DIRECTORY_DOMAIN_DATABASE_URL: z
+    .url({ protocol: /^postgres(?:ql)?$/ })
+    .optional(),
 };
 
 export const workerKeys: readonly string[] = Object.freeze(
@@ -148,6 +186,13 @@ export type WorkerConfig = Readonly<
       readonly mailpitUrl: string | undefined;
       readonly from: string;
     };
+    /** P6-06d: undefined unless both keys are set (no domain check runs). */
+    domains:
+      | {
+          readonly resolvers: readonly DnsResolver[];
+          readonly directoryUrl: Secret;
+        }
+      | undefined;
   }
 >;
 
@@ -163,7 +208,15 @@ export function loadWorkerConfig(env: EnvSource = process.env): WorkerConfig {
     ...productionProblems(raw),
     ...issuerProblems(raw),
     ...invitationProblems(raw),
+    ...domainProblems(raw),
   ]);
+  const resolvers =
+    parsed.DNS_RESOLVERS === undefined
+      ? undefined
+      : parseDnsResolvers(
+          parsed.DNS_RESOLVERS,
+          parsed.NODE_ENV === "production",
+        );
   return deepFreeze({
     ...serverConfig(parsed),
     relayDatabase: { url: new Secret(parsed.RELAY_DATABASE_URL) },
@@ -186,5 +239,14 @@ export function loadWorkerConfig(env: EnvSource = process.env): WorkerConfig {
       mailpitUrl: parsed.MAILPIT_URL,
       from: parsed.EMAIL_FROM ?? DEFAULT_EMAIL_FROM,
     },
+    domains:
+      resolvers === undefined ||
+      !("resolvers" in resolvers) ||
+      parsed.DIRECTORY_DOMAIN_DATABASE_URL === undefined
+        ? undefined
+        : {
+            resolvers: resolvers.resolvers,
+            directoryUrl: new Secret(parsed.DIRECTORY_DOMAIN_DATABASE_URL),
+          },
   });
 }

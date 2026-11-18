@@ -10,6 +10,7 @@
 // excludes this folder; ADR 0084 records the fifth use of ADR 0056's
 // exception). It writes nothing.
 import type { RelayDatabase } from "@bricx/db/database";
+import { type DueDomain, MAX_DOMAINS_DUE, domainsDue } from "@bricx/db/domains";
 import {
   type DueTransfer,
   MAX_DUE_TRANSFERS,
@@ -63,5 +64,26 @@ export function dueOwnershipReader(
       Number.isSafeInteger(limit) && limit >= 1 && limit <= MAX_DUE_TRANSFERS
         ? database.withRelayTx((tx) => ownershipTransfersDue(tx, limit))
         : Promise.reject(new RangeError("ownership limit: out of range")),
+  };
+}
+
+/**
+ * The domains sweep's read (P6-06d, ADR 0086, condition 1):
+ * app.domains_due(limit), due checks, due re-checks and owed releases of
+ * every org (ids and the kind only). Here, as the ownership read is,
+ * because withRelayTx() stays in the folders Semgrep allows.
+ */
+export interface DueDomainReader {
+  due(limit: number): Promise<DueDomain[]>;
+}
+
+export function dueDomainReader(
+  database: Pick<RelayDatabase, "withRelayTx">,
+): DueDomainReader {
+  return {
+    due: (limit) =>
+      Number.isSafeInteger(limit) && limit >= 1 && limit <= MAX_DOMAINS_DUE
+        ? database.withRelayTx((tx) => domainsDue(tx, limit))
+        : Promise.reject(new RangeError("domains limit: out of range")),
   };
 }

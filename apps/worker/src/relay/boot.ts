@@ -18,7 +18,11 @@
 // 5. Start the relay, the sessions.revoked consumer, the users.mfa_check
 //    consumer (P5-05, ADR 0066) and the access_grants.expire consumer with
 //    its 5-minute sweep (P5-06), and the invitations consumer with its
-//    1-minute sweep (P6-06, ADR 0077); SIGTERM/SIGINT stop them after the
+//    1-minute sweep (P6-06, ADR 0077), and (P6-06d, ADR 0086) the domains
+//    consumer with its 1-minute sweep when DNS_RESOLVERS and
+//    DIRECTORY_DOMAIN_DATABASE_URL are set (the directory_domain_writer
+//    handle is pinged at boot: directory_domain_unavailable);
+//    SIGTERM/SIGINT stop them after the
 //    work in flight, close the queues and connections, and exit 0.
 // The e-mail adapter (P6-06, D5): the Mailpit one when MAILPIT_URL is set
 // (the config refuses it in production and the registry refuses a Null
@@ -43,6 +47,11 @@ import {
   openDatabase,
   openRelayDatabase,
 } from "@bricx/db/database";
+import { DOMAIN_SCHEDULE } from "@bricx/config/domains";
+import {
+  type DirectoryDomainWriter,
+  openDirectoryDomainWriter,
+} from "@bricx/db/directory";
 import { createUuidV7Generator } from "@bricx/ids/uuid-v7";
 import type { Redis } from "ioredis";
 import type { DestinationStream } from "pino";
@@ -68,7 +77,20 @@ import {
   createMembershipConsumer,
   scheduleMembershipSweep,
 } from "../memberships/consumer.js";
-import { dueMembershipReader, dueOwnershipReader } from "../memberships/due.js";
+import {
+  dueDomainReader,
+  dueMembershipReader,
+  dueOwnershipReader,
+} from "../memberships/due.js";
+import { createDomainChecker } from "../domains/check.js";
+import {
+  DOMAINS_SWEEP_EVERY_MS,
+  DOMAINS_SWEEP_CONCURRENCY,
+  type DomainConsumer,
+  createDomainConsumer,
+  scheduleDomainSweep,
+} from "../domains/consumer.js";
+import { createTxtLookup } from "../domains/resolver.js";
 import { createMembershipExpirer } from "../memberships/expiry.js";
 import { createWorkerLogger } from "../logger.js";
 import { createMfaConsumer } from "../mfa/consumer.js";
@@ -88,7 +110,8 @@ type BootCode =
   | "database_unavailable"
   | "app_database_unavailable"
   | "relay_role"
-  | "keycloak_unavailable";
+  | "keycloak_unavailable"
+  | "directory_domain_unavailable";
 
 class BootError extends Error {
   readonly code: BootCode;
@@ -164,9 +187,11 @@ export async function runWorker(
   let consumerValkey: Redis | undefined;
   let database: RelayDatabase | undefined;
   let appDatabase: Database | undefined;
+  let domainWriter: DirectoryDomainWriter | undefined;
   const closeAll = async () => {
     await database?.close();
     await appDatabase?.close();
+    await domainWriter?.close();
     valkey?.disconnect();
     consumerValkey?.disconnect();
   };
@@ -199,6 +224,21 @@ export async function runWorker(
     const appDb = openDatabase(config.database.url);
     appDatabase = appDb;
     await step("app_database_unavailable", () => appDb.ping());
+    // P6-06d (ADR 0086): the directory_domain_writer handle, only when
+    // the domain check is configured (fail closed otherwise).
+    if (config.domains !== undefined) {
+      // The claim runs inside the cell transaction that holds the claim
+      // FOR UPDATE (ADR 0086), so the call is bounded tightly: 2 s to
+      // connect, 3 s per statement, 5 s per query on the client, and at
+      // most one connection per claim the sweep settles at once.
+      const writer = openDirectoryDomainWriter(config.domains.directoryUrl, {
+        maxConnections: DOMAINS_SWEEP_CONCURRENCY,
+        statementTimeoutMs: 3_000,
+        queryTimeoutMs: 5_000,
+      });
+      domainWriter = writer;
+      await step("directory_domain_unavailable", () => writer.ping());
+    }
     consumerValkey = openConsumerValkey(config.valkey.url);
   } catch (error) {
     await closeAll();
@@ -301,6 +341,27 @@ export async function runWorker(
     },
   });
 
+  // P6-06d (ADR 0086): e-mail domain checks, re-checks and releases, and
+  // their 1-minute sweep; not started without DNS_RESOLVERS and
+  // DIRECTORY_DOMAIN_DATABASE_URL (claims then stay pending).
+  const domains: DomainConsumer | undefined =
+    config.domains === undefined || domainWriter === undefined
+      ? undefined
+      : createDomainConsumer({
+          connection: consumerValkey,
+          deps: {
+            checker: createDomainChecker({
+              database: appDatabase,
+              directory: domainWriter,
+              lookup: createTxtLookup(config.domains.resolvers),
+              schedule: DOMAIN_SCHEDULE,
+              clock,
+            }),
+            due: dueDomainReader(database),
+            logger,
+          },
+        });
+
   let stopping = false;
   const shutdown = (signal: NodeJS.Signals) => {
     if (stopping) return;
@@ -315,6 +376,7 @@ export async function runWorker(
         await access.close();
         await invitations.close();
         await memberships.close();
+        await domains?.close();
         await publisher.close();
         await closeAll();
       } catch {
@@ -331,6 +393,7 @@ export async function runWorker(
     await scheduleSweep(publisher);
     await scheduleInvitationSweep(publisher);
     await scheduleMembershipSweep(publisher);
+    if (domains !== undefined) await scheduleDomainSweep(publisher);
   } catch {
     // Valkey answered a moment ago; a failed upsert is a boot failure too.
     await relay.stop();
@@ -339,6 +402,7 @@ export async function runWorker(
     await access.close();
     await invitations.close();
     await memberships.close();
+    await domains?.close();
     await publisher.close();
     await closeAll();
     logger.fatal({ code: "valkey_unavailable" }, "worker.boot_failed");
@@ -352,6 +416,7 @@ export async function runWorker(
       accessSweepEveryMs: SWEEP_EVERY_MS,
       invitationSweepEveryMs: INVITATIONS_SWEEP_EVERY_MS,
       membershipSweepEveryMs: MEMBERSHIPS_SWEEP_EVERY_MS,
+      domainSweepEveryMs: domains === undefined ? null : DOMAINS_SWEEP_EVERY_MS,
       emailAdapter: emailAdapterOf(adapters)?.id ?? null,
     },
     "worker.started",
