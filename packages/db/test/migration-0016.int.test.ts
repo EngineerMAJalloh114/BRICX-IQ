@@ -153,14 +153,18 @@ const appState = (
   params: unknown[] = [],
 ) => sqlStateOf(() => asApp(orgId, userId, text, params));
 
-/** The production migrations up to and including 0015, in a temp folder. */
-async function migrationsThrough0015(): Promise<string> {
+/**
+ * The production migrations up to and including `last`, in a temp
+ * folder, so a later migration (or a module pnpm new-module scaffolds)
+ * never changes what this file applies.
+ */
+async function migrationsThrough(last: number): Promise<string> {
   const journal = JSON.parse(
     await readFile(path.join(MIGRATIONS_DIR, "meta/_journal.json"), "utf8"),
   ) as { entries: { idx: number; tag: string }[] };
-  const entries = journal.entries.filter((e) => e.idx <= 15);
-  expect(entries.at(-1)?.idx).toBe(15);
-  const dir = await mkdtemp(path.join(os.tmpdir(), "bricx-0015-"));
+  const entries = journal.entries.filter((e) => e.idx <= last);
+  expect(entries.at(-1)?.idx).toBe(last);
+  const dir = await mkdtemp(path.join(os.tmpdir(), `bricx-${String(last)}-`));
   await mkdir(path.join(dir, "meta"));
   await writeFile(
     path.join(dir, "meta/_journal.json"),
@@ -308,7 +312,7 @@ const ctx = (orgId: string, userId: string) => ({
 beforeAll(async () => {
   pg18 = await startPostgres();
   // Forward-only on a database that already holds data at 0015 (DW12).
-  await migrate(urlFor("bricx_owner"), await migrationsThrough0015());
+  await migrate(urlFor("bricx_owner"), await migrationsThrough(15));
   org.a = nextId();
   org.b = nextId();
   await seedOrg(org.a, "m16-a");
@@ -341,7 +345,10 @@ beforeAll(async () => {
   before = await asAdmin(
     "SELECT id::text AS id, role_id::text AS role_id, permission FROM bricx.role_permissions ORDER BY id",
   );
-  const applied = await migrate(urlFor("bricx_owner"));
+  const applied = await migrate(
+    urlFor("bricx_owner"),
+    await migrationsThrough(16),
+  );
   expect(applied.applied).toEqual(["0016_domain_verification"]);
   app = openDatabase(urlFor("bricx_app"));
   relay = openRelayDatabase(urlFor("bricx_relay"));
