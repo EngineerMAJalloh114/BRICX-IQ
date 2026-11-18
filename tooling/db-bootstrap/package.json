@@ -16,6 +16,10 @@
     "./fixtures": {
       "types": "./src/fixtures.ts",
       "default": "./src/fixtures.ts"
+    },
+    "./cells": {
+      "types": "./src/cells.ts",
+      "default": "./src/cells.ts"
     }
   },
   "scripts": {

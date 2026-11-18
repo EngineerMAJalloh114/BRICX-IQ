@@ -415,7 +415,7 @@ describe("enableOwnerReadPolicy(table) (P5-05, owner condition 4, ADR 0066)", ()
     expect(`${"t".repeat(50)}_owner_select`).toHaveLength(63);
   });
 
-  it("OWNER_READ_TABLES is exactly the four P5-05 tables plus bricx.access_grants (P5-06), each a registered tenant table whose migration holds the policy verbatim", async () => {
+  it("OWNER_READ_TABLES is exactly the four P5-05 tables plus bricx.access_grants (P5-06) and the later definer tables, each a registered tenant table whose migration holds the policy verbatim", async () => {
     expect([...OWNER_READ_TABLES]).toEqual([
       "bricx.roles",
       "bricx.role_permissions",
@@ -428,6 +428,8 @@ describe("enableOwnerReadPolicy(table) (P5-05, owner condition 4, ADR 0066)", ()
       // app.invitation_batches_stale().
       "bricx.ownership_transfers",
       "bricx.invitation_batches",
+      // P6-06d (ADR 0086): app.domains_due().
+      "bricx.org_domains",
     ]);
     expect(Object.isFrozen(OWNER_READ_TABLES)).toBe(true);
     const text = (await readMigrations(MIGRATIONS_DIR))
@@ -454,6 +456,8 @@ describe("enableOwnerReadPolicy(table) (P5-05, owner condition 4, ADR 0066)", ()
       // P6-06c (ADR 0085): the three new definers; SELECT only.
       "bricx.ownership_transfers": ["SELECT"],
       "bricx.invitation_batches": ["SELECT"],
+      // P6-06d (ADR 0086): app.domains_due(); SELECT only.
+      "bricx.org_domains": ["SELECT"],
     });
     expect(Object.isFrozen(OWNER_POLICY_TABLES)).toBe(true);
     const readOnly = Object.entries(OWNER_POLICY_TABLES)
@@ -619,6 +623,24 @@ describe("restrictTenantUpdate(table, columns) (PR #71 review, amendment 1, ADR 
         "invitation_id",
         "updated_at",
       ],
+      // P6-06d (ADR 0086): the state and bookkeeping columns; never id,
+      // org_id, domain, token, created_by, created_at or expires_at.
+      "bricx.org_domains": [
+        "status",
+        "end_reason",
+        "updated_at",
+        "next_check_at",
+        "last_checked_at",
+        "scheduled_checks",
+        "manual_checks",
+        "manual_window_start",
+        "last_manual_at",
+        "failed_checks",
+        "first_failed_at",
+        "verified_at",
+        "ended_at",
+        "release_pending",
+      ],
     });
     expect(TENANT_UPDATE_COLUMNS["bricx.memberships"]).toEqual(
       MEMBERSHIP_APP_COLUMNS,
@@ -720,7 +742,7 @@ describe("activeMembershipSql(alias) and replaceAssignedSitePolicy(table) (P6-06
 });
 
 describe("the registry and the allowlist", () => {
-  it("TENANT_TABLES maps bricx tables to known resources: bricx.organizations (P6-02), bricx.audit_events (P4-05), bricx.sessions (P5-03), the roles and memberships tables (P5-05), bricx.access_grants (P5-06), bricx.region_configs (P6-03), projects, sites and site assignments (P6-05)", () => {
+  it("TENANT_TABLES maps bricx tables to known resources: bricx.organizations (P6-02), bricx.audit_events (P4-05), bricx.sessions (P5-03), the roles and memberships tables (P5-05), bricx.access_grants (P5-06), bricx.region_configs (P6-03), projects, sites and site assignments (P6-05), bricx.org_domains (P6-06d)", () => {
     expect(TENANT_TABLES).toEqual({
       "bricx.organizations": "org.organization",
       "bricx.audit_events": "org.audit",
@@ -741,6 +763,8 @@ describe("the registry and the allowlist", () => {
       "bricx.ownership_transfers": "org.member",
       "bricx.invitation_batches": "org.member",
       "bricx.invitation_batch_rows": "org.member",
+      // P6-06d (ADR 0086).
+      "bricx.org_domains": "org.domain",
       // new-module: TENANT_TABLES (pnpm new-module adds a line above, P4-09)
     });
     expect(Object.isFrozen(TENANT_TABLES)).toBe(true);

@@ -177,7 +177,10 @@ describe("deny by default, no wildcard", () => {
     for (const rule of rulesOf(owner)) {
       expect(rule.subject).not.toBe("all");
       expect(rule.inverted).toBeUndefined();
-      if (rule.action === "manage") expect(rule.subject).toBe("org.role");
+      // P6-06d (ADR 0086, D6): org.domain.manage is the second manage key.
+      if (rule.action === "manage") {
+        expect(["org.role", "org.domain"]).toContain(rule.subject);
+      }
       expect(rule.conditions.orgId).toBe(ORG_A);
     }
   });

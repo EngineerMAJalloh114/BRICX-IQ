@@ -153,6 +153,9 @@ describe("only the declared keys are read", () => {
         "INVITE_LINK_BASE",
         "MAILPIT_URL",
         "EMAIL_FROM",
+        // P6-06d: domain verification.
+        "DNS_RESOLVERS",
+        "DIRECTORY_DOMAIN_DATABASE_URL",
       ].sort(),
     );
   });

@@ -59,6 +59,10 @@ export const prodWorkerEnv = {
     "postgres://bricx_relay:prod-password-654@db.internal.example:5432/bricx",
   KEYCLOAK_WORKER_CLIENT_SECRET: "prod-worker-client-secret-1",
   INVITE_LINK_BASE: "https://app.bricx.example",
+  // P6-06d (ADR 0086, D3, C6): required in production.
+  DNS_RESOLVERS: "1.1.1.1,8.8.8.8",
+  DIRECTORY_DOMAIN_DATABASE_URL:
+    "postgres://directory_domain_writer:prod-password-246@directory.internal.example:5432/bricx_directory",
 } as const;
 
 export const devClientEnv = {

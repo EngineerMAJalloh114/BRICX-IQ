@@ -138,19 +138,25 @@ beforeEach(async () => {
 describe("the directory migrator (P6-01, ADR 0071)", () => {
   test("applies the real journal as directory_owner, once; history in directory_migrations", async () => {
     const first = await migrateDirectory(directoryOwnerUrl());
-    expect(first).toEqual({ applied: ["0000_directory"], alreadyApplied: 0 });
+    // P6-06d (ADR 0086): 0001_domain_claims (blocked_domains and the two
+    // definer functions) follows.
+    expect(first).toEqual({
+      applied: ["0000_directory", "0001_domain_claims"],
+      alreadyApplied: 0,
+    });
     const again = await migrateDirectory(directoryOwnerUrl());
-    expect(again).toEqual({ applied: [], alreadyApplied: 1 });
+    expect(again).toEqual({ applied: [], alreadyApplied: 2 });
     expect(
       await asAdmin<{ r: string }>(
         "SELECT idx || ':' || tag AS r FROM directory_migrations.applied ORDER BY idx",
       ),
-    ).toEqual([{ r: "0:0000_directory" }]);
+    ).toEqual([{ r: "0:0000_directory" }, { r: "1:0001_domain_claims" }]);
     expect(
       await asAdmin<{ t: string }>(
         "SELECT tablename AS t FROM pg_tables WHERE schemaname = 'directory' ORDER BY 1",
       ),
     ).toEqual([
+      { t: "blocked_domains" },
       { t: "cells" },
       { t: "org_directory" },
       { t: "org_email_domains" },
@@ -279,6 +285,7 @@ describe("directory privileges after the real journal (C1, C3)", () => {
        ORDER BY 1`,
     );
     expect(rows.map((r) => [r.t, r.rls, r.force])).toEqual([
+      ["blocked_domains", true, true],
       ["cells", true, true],
       ["org_directory", true, true],
       ["org_email_domains", true, true],

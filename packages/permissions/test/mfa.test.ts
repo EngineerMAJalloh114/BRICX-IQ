@@ -28,6 +28,8 @@ const EXPECTED_ADMIN = [
   "org.access_grant.grant",
   "org.access_grant.revoke",
   "org.region_config.update",
+  // P6-06d (ADR 0086, D6).
+  "org.domain.manage",
   "org.audit.export",
   "project.member.assign",
   "report.dashboard.export",

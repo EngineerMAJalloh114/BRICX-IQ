@@ -16,9 +16,19 @@
 //   stale-batch reader, so ownership.expire and invitations.bulk jobs run
 //   (here: rows naming no transfer and no batch settle as missing) instead
 //   of failing with "not configured".
+// - P6-06d (ADR 0086, architect condition of 2026-11-16): with
+//   DNS_RESOLVERS and DIRECTORY_DOMAIN_DATABASE_URL set, boot starts the
+//   domains consumer, its sweep (the due reader) and the release job: a
+//   domains.check and a domains.release row naming no claim settle as
+//   missing, the sweep runs, and nothing is "not configured".
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import path from "node:path";
-import { waitFor } from "@bricx/db-bootstrap/stack";
+import {
+  directoryDatabase,
+  rolePasswordKeys,
+  waitFor,
+} from "@bricx/db-bootstrap/stack";
+import { migrateDirectory } from "@bricx/db/migrate";
 import { type Database, openDatabase } from "@bricx/db/database";
 import { insertOutbox } from "@bricx/db/outbox";
 import { createUuidV7Generator } from "@bricx/ids/uuid-v7";
@@ -285,6 +295,76 @@ describe("P6-06c wiring: the built worker runs ownership.expire and invitations.
     const out = r.output();
     expect(out).toContain('"state":"missing"');
     expect(out).not.toContain("not configured");
+  });
+});
+
+describe("P6-06d wiring: the built worker runs the domains consumer, its sweep and the release job", () => {
+  test("a domains.check and a domains.release naming no claim settle as missing; the sweep runs; nothing is 'not configured'", async () => {
+    const host = stack.postgres.container.getHost();
+    const port = String(stack.postgres.container.getMappedPort(5432));
+    const directoryUrl = (
+      role: "directory_owner" | "directory_domain_writer",
+    ) =>
+      `postgres://${role}:${exampleValue(rolePasswordKeys[role])}@${host}:${port}/${directoryDatabase}`;
+    await migrateDirectory({ reveal: () => directoryUrl("directory_owner") });
+    const checkId = ids.next();
+    const releaseId = ids.next();
+    await app.withTx(
+      { orgId: ORG, userId: USER, projectIds: [] },
+      async (tx) => {
+        await insertOutbox(
+          tx,
+          "domains.check",
+          { domainId: checkId, createdBy: USER },
+          ids.next(),
+        );
+        await insertOutbox(
+          tx,
+          "domains.release",
+          { domainId: releaseId, createdBy: USER },
+          ids.next(),
+        );
+      },
+    );
+    const r = run(
+      env({
+        LOG_LEVEL: "debug",
+        DNS_RESOLVERS: "127.0.0.1:5399,127.0.0.2:5399",
+        DIRECTORY_DOMAIN_DATABASE_URL: directoryUrl("directory_domain_writer"),
+      }),
+    );
+    try {
+      await waitFor(
+        "both jobs settled and the sweep ran",
+        () =>
+          Promise.resolve(
+            r.output().includes(checkId) &&
+              r.output().includes(releaseId) &&
+              r.output().includes('"msg":"domain.checked"') &&
+              r.output().includes('"msg":"domain.release"') &&
+              r.output().includes('"msg":"domain.sweep"')
+              ? true
+              : undefined,
+          ),
+        90_000,
+      );
+    } finally {
+      r.child.kill("SIGTERM");
+      await r.exited;
+    }
+    const lines = r
+      .output()
+      .split("\n")
+      .filter((line) => line.startsWith("{"))
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(
+      lines.find((l) => l.msg === "domain.checked" && l.domainId === checkId),
+    ).toMatchObject({ outcome: "missing", source: "manual" });
+    expect(
+      lines.find((l) => l.msg === "domain.release" && l.domainId === releaseId),
+    ).toMatchObject({ outcome: "missing" });
+    expect(r.output()).not.toContain("not configured");
+    expect(r.output()).not.toContain("directory_domain_unavailable");
   });
 });
 

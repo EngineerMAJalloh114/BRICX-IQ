@@ -8,7 +8,8 @@
     "powersync_storage_owner",
     "directory_owner",
     "directory_reader",
-    "directory_writer"
+    "directory_writer",
+    "directory_domain_writer"
   ],
   "schemas": ["bricx", "extensions", "bricx_migrations", "app"],
   "publications": [],

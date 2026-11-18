@@ -134,6 +134,11 @@ function startWorker(): typeof worker {
   );
   const env: Record<string, string> = {};
   for (const key of workerKeys) {
+    // P6-06d (ADR 0086): the domains consumer stays off here; its
+    // .env.example URL names the dev stack's directory, not this suite's.
+    if (key === "DNS_RESOLVERS" || key === "DIRECTORY_DOMAIN_DATABASE_URL") {
+      continue;
+    }
     try {
       env[key] = exampleValue(key);
     } catch {

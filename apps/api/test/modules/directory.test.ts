@@ -163,6 +163,8 @@ describe("the directory module stands alone (C4)", () => {
       "../../common/errors/api-error.js",
       // P6-05d (ADR 0080, C2): the route's rate-limit class (no database).
       "../../common/rate-limit/rate-limit.decorator.js",
+      // P6-06d (ADR 0086, C6): domainToASCII for an IDN e-mail domain.
+      "node:url",
       "./directory.controller.js",
       "./directory.dto.js",
       "./directory.module.js",

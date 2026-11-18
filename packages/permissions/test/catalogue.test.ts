@@ -33,7 +33,7 @@ describe("closed lists", () => {
   // approved (deviation noted for architect review in ADR 0048). P5-03
   // adds org.session (ADR 0063), so the count is 28 again; P5-06 adds
   // org.access_grant (ADR 0067): 29.
-  it("30 resources, exactly the approved list", () => {
+  it("31 resources, exactly the approved list", () => {
     expect([...SUBJECT_TYPES]).toEqual([
       "org.organization",
       "org.member",
@@ -42,6 +42,8 @@ describe("closed lists", () => {
       "org.session",
       "org.access_grant",
       "org.region_config",
+      // P6-06d (ADR 0086, D6).
+      "org.domain",
       "project.project",
       "project.site",
       "project.member",
@@ -66,7 +68,7 @@ describe("closed lists", () => {
       "document.file",
       "report.dashboard",
     ]);
-    expect(SUBJECT_TYPES).toHaveLength(30);
+    expect(SUBJECT_TYPES).toHaveLength(31);
   });
 
   it("every resource has exactly the approved actions", () => {
@@ -83,6 +85,8 @@ describe("closed lists", () => {
       "org.access_grant": ["read", "grant", "revoke"],
       // P6-03 (ADR 0073, D5): the region configuration, org scope only.
       "org.region_config": ["read", "update"],
+      // P6-06d (ADR 0086, D6): e-mail domain claims, org scope only.
+      "org.domain": ["read", "manage"],
       "project.project": ["create", "read", "update", "archive"],
       "project.site": ["create", "read", "update", "archive"],
       "project.member": ["read", "assign"],

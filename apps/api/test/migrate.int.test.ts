@@ -191,7 +191,7 @@ describe("the migrate entry point", () => {
     expect(first).toEqual({
       code: 0,
       output:
-        "db:migrate: 0 applied\ndb:migrate directory: applied 1 (0000_directory)\ndb:migrate dev cells: applied 2 (af-south-1, eu-west-1)\n",
+        "db:migrate: 0 applied\ndb:migrate directory: applied 2 (0000_directory, 0001_domain_claims)\ndb:migrate dev cells: applied 2 (af-south-1, eu-west-1)\n",
     });
     const second = await runMigrate(env);
     expect(second).toEqual({
