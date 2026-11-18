@@ -63,15 +63,40 @@ const NO_CONSUMER: Readonly<Record<string, string>> = {
     "for the sync service, consumed at P8-02 (ADR 0065); until then the job waits in queue sync",
 };
 
+/**
+ * The topic pnpm new-module writes for a scaffolded module (P4-09,
+ * scripts/new-module.mjs): `<queue>.created`, ids only, 128 bytes, on a
+ * queue no consumer reads yet. It waits for that module's own consumer
+ * task, like the template's topic above; any other topic without a
+ * consumer fails.
+ */
+function scaffolded(
+  topic: string,
+  spec: {
+    readonly queue: string;
+    readonly keys: readonly string[];
+    readonly maxBytes: number;
+  },
+): boolean {
+  return (
+    topic === `${spec.queue}.created` &&
+    spec.keys.join(",") === "id,projectId" &&
+    spec.maxBytes === 128 &&
+    CONSUMERS[spec.queue] === undefined
+  );
+}
+
 describe("boot wires a consumer for every outbox job type", () => {
   test("each topic's queue is read by a Worker whose factory boot.ts calls; the topics without one are exactly the pinned three", () => {
     const boot = code("relay/boot.ts");
     const missing: string[] = [];
-    for (const [topic, { queue }] of Object.entries(OUTBOX_TOPICS)) {
+    for (const [topic, spec] of Object.entries(OUTBOX_TOPICS)) {
+      const { queue } = spec;
       if (topic in NO_CONSUMER) {
         expect(CONSUMERS[queue]).toBeUndefined();
         continue;
       }
+      if (scaffolded(topic, spec)) continue;
       const consumer = CONSUMERS[queue];
       if (consumer === undefined) {
         missing.push(topic);
@@ -80,7 +105,7 @@ describe("boot wires a consumer for every outbox job type", () => {
       const [file, factory, constant] = consumer;
       const module = code(file);
       expect(module).toContain(`export function ${factory}(`);
-      expect(module).toMatch(new RegExp(`new Worker\\(\\s*${constant}\\b`));
+      expect(module.replace(/\s+/g, "")).toContain(`newWorker(${constant},`);
       if (!boot.includes(`${factory}(`)) missing.push(topic);
     }
     expect(missing).toEqual([]);
