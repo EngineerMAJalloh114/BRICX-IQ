@@ -609,6 +609,338 @@
         "x-bricx-public": true
       }
     },
+    "/v1/domains": {
+      "post": {
+        "operationId": "DomainsController_create",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "description": "A key unique to this request from this user (a UUID): the same key replays the first answer for 24 h; the same key with a different body is 422 idempotency.key_reused.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9._~-]{1,255}$",
+              "minLength": 1,
+              "maxLength": 255
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDomain"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainClaim_Output"
+                }
+              }
+            },
+            "headers": {
+              "Idempotent-Replayed": {
+                "description": "Present, \"true\", when this answer is the replay of an earlier request under the same Idempotency-Key; absent on the first answer.",
+                "schema": {
+                  "type": "string",
+                  "enum": [
+                    "true"
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited): wait the Retry-After seconds before trying again.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds to wait, at least 1.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error: an RFC 9457 problem body in the ADR 0047 envelope (status, code, key, traceId, issues).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Domains"
+        ],
+        "x-bricx-idempotent": true,
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "get": {
+        "operationId": "DomainsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainList_Output"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited): wait the Retry-After seconds before trying again.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds to wait, at least 1.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error: an RFC 9457 problem body in the ADR 0047 envelope (status, code, key, traceId, issues).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Domains"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/domains/{id}": {
+      "get": {
+        "operationId": "DomainsController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "maxLength": 36,
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainClaim_Output"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited): wait the Retry-After seconds before trying again.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds to wait, at least 1.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error: an RFC 9457 problem body in the ADR 0047 envelope (status, code, key, traceId, issues).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Domains"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      },
+      "delete": {
+        "operationId": "DomainsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "maxLength": 36,
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          },
+          "429": {
+            "description": "Too many requests (rate_limited): wait the Retry-After seconds before trying again.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds to wait, at least 1.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error: an RFC 9457 problem body in the ADR 0047 envelope (status, code, key, traceId, issues).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Domains"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
+    "/v1/domains/{id}/check": {
+      "post": {
+        "operationId": "DomainsController_check",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "maxLength": 36,
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DomainClaim_Output"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many requests (rate_limited): wait the Retry-After seconds before trying again.",
+            "headers": {
+              "Retry-After": {
+                "description": "Whole seconds to wait, at least 1.",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            },
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Any error: an RFC 9457 problem body in the ADR 0047 envelope (status, code, key, traceId, issues).",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Domains"
+        ],
+        "security": [
+          {
+            "bearer": []
+          }
+        ]
+      }
+    },
     "/v1/invitation-batches": {
       "post": {
         "operationId": "InvitationBatchesController_submit",
@@ -5401,6 +5733,20 @@
         ],
         "additionalProperties": false
       },
+      "CreateDomain": {
+        "type": "object",
+        "properties": {
+          "domain": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 253
+          }
+        },
+        "required": [
+          "domain"
+        ],
+        "additionalProperties": false
+      },
       "CreateInvitation": {
         "type": "object",
         "properties": {
@@ -5590,7 +5936,7 @@
             "maxLength": 100
           },
           "permissions": {
-            "maxItems": 198,
+            "maxItems": 200,
             "type": "array",
             "items": {
               "type": "string",
@@ -5780,6 +6126,218 @@
           "lastSeenAt",
           "trusted",
           "revokedAt"
+        ],
+        "additionalProperties": false
+      },
+      "DomainClaim_Output": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "maxLength": 36,
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+          },
+          "domain": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "verified",
+              "failed",
+              "removed",
+              "released"
+            ]
+          },
+          "endReason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "expired",
+                  "held_elsewhere",
+                  "org_archived",
+                  "removed_by_admin",
+                  "reverification_failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recordName": {
+            "type": "string"
+          },
+          "recordValue": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "string"
+          },
+          "verifiedAt": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "endedAt": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lastCheckedAt": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "nextCheckAt": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "failedChecks": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "id",
+          "domain",
+          "status",
+          "endReason",
+          "recordName",
+          "recordValue",
+          "createdAt",
+          "expiresAt",
+          "verifiedAt",
+          "endedAt",
+          "lastCheckedAt",
+          "nextCheckAt",
+          "failedChecks"
+        ],
+        "additionalProperties": false
+      },
+      "DomainList_Output": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "maxLength": 36,
+                  "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+                },
+                "domain": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "pending",
+                    "verified",
+                    "failed",
+                    "removed",
+                    "released"
+                  ]
+                },
+                "endReason": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "expired",
+                        "held_elsewhere",
+                        "org_archived",
+                        "removed_by_admin",
+                        "reverification_failed"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "recordName": {
+                  "type": "string"
+                },
+                "recordValue": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "expiresAt": {
+                  "type": "string"
+                },
+                "verifiedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "endedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "lastCheckedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "nextCheckAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "failedChecks": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "id",
+                "domain",
+                "status",
+                "endReason",
+                "recordName",
+                "recordValue",
+                "createdAt",
+                "expiresAt",
+                "verifiedAt",
+                "endedAt",
+                "lastCheckedAt",
+                "nextCheckAt",
+                "failedChecks"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
         ],
         "additionalProperties": false
       },
@@ -6119,7 +6677,11 @@
               "ownership.transfer_pending",
               "ownership.transfer_required",
               "invitation.bulk_running",
-              "invitation.bulk_quota"
+              "invitation.bulk_quota",
+              "email_domain.duplicate",
+              "email_domain.not_allowed",
+              "email_domain.limit_reached",
+              "email_domain.claim_quota"
             ]
           },
           "key": {
@@ -8798,7 +9360,7 @@
             "maxLength": 100
           },
           "permissions": {
-            "maxItems": 198,
+            "maxItems": 200,
             "type": "array",
             "items": {
               "type": "string",

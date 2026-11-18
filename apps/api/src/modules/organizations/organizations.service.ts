@@ -54,6 +54,12 @@ import {
   currentRequestContext,
 } from "../../common/db/request-context.js";
 import {
+  DOMAIN_ENDER,
+  DOMAINS_RELEASE,
+  DOMAIN_SUBJECT,
+  type DomainEnder,
+} from "../../common/db/domain-ender.js";
+import {
   INVITATION_REVOKER,
   INVITATION_SUBJECT,
   type InvitationRevoker,
@@ -128,6 +134,11 @@ export class OrganizationsService {
     @Optional()
     @Inject(OutboxService)
     private readonly outbox?: Pick<OutboxService, "enqueue">,
+    // P6-06d (ADR 0086): the archive's domain cascade (the unit suites
+    // leave it out).
+    @Optional()
+    @Inject(DOMAIN_ENDER)
+    private readonly endDomains?: DomainEnder,
   ) {
     this.ids = createUuidV7Generator({ clock });
     this.logger.setContext("organizations");
@@ -370,6 +381,29 @@ export class OrganizationsService {
         });
         const check: UsersMfaCheck = { userId: transfer.toUserId };
         await this.outbox?.enqueue(tx, USERS_MFA_CHECK, check);
+      }
+      // P6-06d (ADR 0086, DW14): every open domain claim ends with the
+      // org (org_archived), each with its directory release queued.
+      const ended =
+        this.endDomains === undefined
+          ? []
+          : await this.endDomains(tx, { orgId: identity.orgId, now });
+      for (const claim of ended) {
+        await this.audit.record(tx, {
+          action: `${DOMAIN_SUBJECT}.${claim.was === "pending" ? "failed" : "released"}`,
+          entityType: DOMAIN_SUBJECT,
+          entityId: claim.id,
+          before: { status: claim.was, domain: claim.domain },
+          after: {
+            status: claim.was === "pending" ? "failed" : "released",
+            domain: claim.domain,
+            reason: "org_archived",
+          },
+        });
+        await this.outbox?.enqueue(tx, DOMAINS_RELEASE, {
+          domainId: claim.id,
+          createdBy: claim.createdBy,
+        });
       }
       await this.audit.record(tx, {
         action: `${ORGANIZATION_SUBJECT}.archive`,

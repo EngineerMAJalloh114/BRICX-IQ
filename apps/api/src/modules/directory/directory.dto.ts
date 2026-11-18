@@ -5,6 +5,7 @@
 // stripped from a domain) and checked against the shape the directory's
 // table CHECKs enforce, so a malformed key never reaches the reader.
 // Messages are issue codes, never a client value.
+import { domainToASCII } from "node:url";
 import {
   CELL_ID_MAX,
   EMAIL_DOMAIN_MAX,
@@ -38,9 +39,29 @@ const key = (max: number, check: (value: string) => boolean) =>
     .refine(check, { error: "validation:invalid_value" });
 
 const OrgSlugSchema = key(ORG_SLUG_MAX, isOrgSlug);
-const EmailDomainSchema = key(EMAIL_DOMAIN_MAX + 1, (value) =>
-  isEmailDomain(value.endsWith(".") ? value.slice(0, -1) : value),
-).transform((value) => (value.endsWith(".") ? value.slice(0, -1) : value));
+
+// P6-06d (ADR 0086, owner condition 6): a domain with a non-ASCII
+// character is converted to punycode (UTS 46, node:url), as claims store
+// it; "" (no valid conversion) fails the shape check. An ASCII domain is
+// read exactly as before.
+const isAscii = (value: string): boolean => {
+  for (let i = 0; i < value.length; i += 1) {
+    if (value.charCodeAt(i) > 0x7f) return false;
+  }
+  return true;
+};
+const toAscii = (value: string): string =>
+  isAscii(value) ? value.toLowerCase() : domainToASCII(value);
+
+const EmailDomainSchema = z
+  .string({ error: typeError })
+  .max(EMAIL_DOMAIN_MAX + 1, { error: "validation:too_large" })
+  .transform(toAscii)
+  .refine(
+    (value) => isEmailDomain(value.endsWith(".") ? value.slice(0, -1) : value),
+    { error: "validation:invalid_value" },
+  )
+  .transform((value) => (value.endsWith(".") ? value.slice(0, -1) : value));
 
 // P6-06 (ADR 0077, D3): ?cell=, the prefix of an invitation token.
 const CellSchema = key(CELL_ID_MAX, isCellId);

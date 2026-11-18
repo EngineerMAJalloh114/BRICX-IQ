@@ -54,5 +54,9 @@
   "ownership.transfer_pending": "Un transfert de propriété attend déjà une réponse. Annulez-le avant d'en commencer un autre.",
   "ownership.transfer_required": "Le rôle de propriétaire ne change que par un transfert de propriété.",
   "invitation.bulk_running": "Une autre invitation groupée est encore en cours. Réessayez lorsqu'elle sera terminée.",
-  "invitation.bulk_quota": "Cette organisation a envoyé le nombre maximal d'invitations autorisé aujourd'hui. Réessayez demain."
+  "invitation.bulk_quota": "Cette organisation a envoyé le nombre maximal d'invitations autorisé aujourd'hui. Réessayez demain.",
+  "email_domain.duplicate": "Cette organisation a déjà une revendication ouverte pour ce domaine.",
+  "email_domain.not_allowed": "Ce domaine ne peut pas être revendiqué : c'est un fournisseur de messagerie public ou un nom réservé.",
+  "email_domain.limit_reached": "Cette organisation a atteint le nombre maximal de domaines revendiqués. Retirez-en un avant d'en ajouter un autre.",
+  "email_domain.claim_quota": "Cette organisation a ajouté aujourd'hui le nombre maximal de domaines autorisé. Réessayez plus tard."
 }
