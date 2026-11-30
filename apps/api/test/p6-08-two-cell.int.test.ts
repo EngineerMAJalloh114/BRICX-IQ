@@ -96,6 +96,9 @@ const INFRASTRUCTURE_TABLES: Readonly<Record<string, string>> = {
  * check and the leak scan.
  */
 const repoRoot = path.resolve(import.meta.dirname, "../../..");
+/** The controller's first line as the template writes it: "<Name>' routes (P4-09, ADR 0059), under /v1/<name>:". */
+const TEMPLATE_HEADER =
+  /^\/\/ [A-Z][A-Za-z]*' routes \(P4-09, ADR 0059\), under (\/v1\/[a-z0-9-]+):$/;
 const scaffolded: readonly { route: string; table: string }[] = readdirSync(
   path.join(repoRoot, "apps/api/src/modules"),
 )
@@ -110,9 +113,9 @@ const scaffolded: readonly { route: string; table: string }[] = readdirSync(
     return (
       existsSync(controller) &&
       existsSync(schema) &&
-      new RegExp(
-        `^// [A-Z][A-Za-z]*' routes \\(P4-09, ADR 0059\\), under /v1/${name}:\n`,
-      ).test(readFileSync(controller, "utf8")) &&
+      TEMPLATE_HEADER.exec(
+        readFileSync(controller, "utf8").split("\n", 1)[0] ?? "",
+      )?.[1] === `/v1/${name}` &&
       readFileSync(schema, "utf8").startsWith(
         `// The ${snake} table (P4-09, ADR 0059)`,
       )
