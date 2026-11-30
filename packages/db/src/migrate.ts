@@ -371,14 +371,27 @@ const DIRECTORY_TABLES = `
     AND NOT (c.relrowsecurity AND c.relforcerowsecurity)
   ORDER BY 1 LIMIT 1`;
 
-// any SECURITY DEFINER function the migrating role owns (the directory
-// needs none: every role reads or writes under its own grants);
+// any SECURITY DEFINER function the migrating role owns, except the
+// domain claim functions of directory migration 0001 (P6-06d, ADR 0086,
+// owner condition C6: directory_domain_writer executes them and holds no
+// table right), each by its exact signature, only with the pinned
+// search_path and only when PUBLIC cannot execute it;
+export const DIRECTORY_ALLOWED_DEFINERS: readonly string[] = Object.freeze([
+  "directory.claim_domain(p_domain text, p_org uuid)",
+  "directory.release_domain(p_domain text, p_org uuid)",
+]);
 const DIRECTORY_DEFINERS = `
   SELECT n.nspname || '.' || p.proname
          || '(' || pg_get_function_identity_arguments(p.oid) || ')' AS relation
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE p.prosecdef
     AND p.proowner = (SELECT oid FROM pg_roles WHERE rolname = current_user)
+    AND NOT (
+      n.nspname || '.' || p.proname
+        || '(' || pg_get_function_identity_arguments(p.oid) || ')'
+        IN (${DIRECTORY_ALLOWED_DEFINERS.map((d) => `'${d}'`).join(", ")})
+      AND p.proconfig IS NOT DISTINCT FROM ARRAY['search_path=pg_catalog, pg_temp']
+      AND NOT has_function_privilege('public', p.oid, 'EXECUTE'))
   ORDER BY 1 LIMIT 1`;
 
 // and any relation in schema directory with a privilege for PUBLIC.

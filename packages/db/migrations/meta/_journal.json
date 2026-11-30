@@ -113,6 +113,13 @@
       "when": 1794493888145,
       "tag": "0015_ownership_bulk_invite",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1794822934573,
+      "tag": "0016_domain_verification",
+      "breakpoints": true
     }
   ]
 }

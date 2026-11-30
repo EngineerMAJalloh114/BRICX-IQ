@@ -165,6 +165,11 @@ export const ERROR_CODES = Object.freeze([
   "ownership.transfer_required",
   "invitation.bulk_running",
   "invitation.bulk_quota",
+  // P6-06d (ADR 0086, owner rulings D5, D7): e-mail domain claims.
+  "email_domain.duplicate",
+  "email_domain.not_allowed",
+  "email_domain.limit_reached",
+  "email_domain.claim_quota",
 ] as const);
 export type ErrorCode = (typeof ERROR_CODES)[number];
 
@@ -205,6 +210,10 @@ export const ERROR_STATUS = Object.freeze({
   "ownership.transfer_required": 409,
   "invitation.bulk_running": 409,
   "invitation.bulk_quota": 429,
+  "email_domain.duplicate": 409,
+  "email_domain.not_allowed": 409,
+  "email_domain.limit_reached": 409,
+  "email_domain.claim_quota": 429,
 } as const satisfies Record<ErrorCode, number>);
 
 /**
@@ -241,4 +250,8 @@ export const ERROR_KEYS = Object.freeze({
   "ownership.transfer_required": "errors:ownership.transfer_required",
   "invitation.bulk_running": "errors:invitation.bulk_running",
   "invitation.bulk_quota": "errors:invitation.bulk_quota",
+  "email_domain.duplicate": "errors:email_domain.duplicate",
+  "email_domain.not_allowed": "errors:email_domain.not_allowed",
+  "email_domain.limit_reached": "errors:email_domain.limit_reached",
+  "email_domain.claim_quota": "errors:email_domain.claim_quota",
 } as const satisfies Record<ErrorCode, MessageKey>);

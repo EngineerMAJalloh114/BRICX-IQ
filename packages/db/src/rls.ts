@@ -53,6 +53,9 @@ export const TENANT_TABLES: Readonly<Record<string, string>> = Object.freeze({
   "bricx.ownership_transfers": "org.member",
   "bricx.invitation_batches": "org.member",
   "bricx.invitation_batch_rows": "org.member",
+  // P6-06d (ADR 0086): e-mail domain claims; read by app.domains_due()
+  // through OWNER_READ_TABLES besides.
+  "bricx.org_domains": "org.domain",
   // new-module: TENANT_TABLES (pnpm new-module adds a line above, P4-09)
 });
 
@@ -123,6 +126,8 @@ export const OWNER_READ_TABLES: readonly string[] = Object.freeze([
   // app.ownership_transfers_due() and app.invitation_batches_stale().
   "bricx.ownership_transfers",
   "bricx.invitation_batches",
+  // P6-06d (ADR 0086): app.domains_due().
+  "bricx.org_domains",
 ]);
 
 /** The organisation columns bricx_app may UPDATE (P6-02, ADR 0072). */
@@ -204,6 +209,29 @@ export const INVITATION_BATCH_ROW_APP_COLUMNS: readonly string[] =
     "invitation_id",
     "updated_at",
   ]);
+
+/**
+ * The domain-claim columns bricx_app may UPDATE (P6-06d, ADR 0086): the
+ * state, the check bookkeeping and the release flag; never the id, org,
+ * domain, token, author or the creation and expiry times
+ * (org_domains_guard binds every role besides).
+ */
+export const DOMAIN_APP_COLUMNS: readonly string[] = Object.freeze([
+  "status",
+  "end_reason",
+  "updated_at",
+  "next_check_at",
+  "last_checked_at",
+  "scheduled_checks",
+  "manual_checks",
+  "manual_window_start",
+  "last_manual_at",
+  "failed_checks",
+  "first_failed_at",
+  "verified_at",
+  "ended_at",
+  "release_pending",
+]);
 
 /** The project columns bricx_app may UPDATE (P6-05, ADR 0075). */
 export const PROJECT_APP_COLUMNS: readonly string[] = Object.freeze([
@@ -303,6 +331,8 @@ export const TENANT_UPDATE_COLUMNS: Readonly<
   "bricx.invitation_batch_rows": Object.freeze(
     INVITATION_BATCH_ROW_APP_COLUMNS,
   ),
+  // P6-06d (ADR 0086): the state and bookkeeping only.
+  "bricx.org_domains": Object.freeze(DOMAIN_APP_COLUMNS),
 });
 
 /**

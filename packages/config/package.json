@@ -17,6 +17,10 @@
       "types": "./src/worker.ts",
       "default": "./src/worker.ts"
     },
+    "./domains": {
+      "types": "./src/domains.ts",
+      "default": "./src/domains.ts"
+    },
     "./client-public": {
       "types": "./src/client-public.ts",
       "default": "./src/client-public.ts"

@@ -1508,4 +1508,97 @@ export const invitationBatchRows = bricx.table(
   ],
 );
 
+/**
+ * E-mail domain claims (P6-06d, ADR 0086). An administrator claims a
+ * domain; the worker reads the TXT record `_bricx-verification.<domain>`
+ * through two resolvers and, when both see `bricx-verification=<token>`,
+ * claims the domain in the global directory (directory.claim_domain) and
+ * marks the row verified. The token is public once published (it is not
+ * hashed). One open claim (pending or verified) per org and domain; a
+ * pending claim never blocks another organisation (DW15). Statuses:
+ * pending -> verified | failed | removed; verified -> removed | released;
+ * an ended row with release_pending = true awaits the worker's directory
+ * release (directory.release_domain). The guard trigger
+ * (org_domains_guard, P606E) binds every role. Not synced.
+ */
+export const orgDomains = bricx.table(
+  "org_domains",
+  {
+    id: id(),
+    orgId: orgId().references(() => organizations.id),
+    /** Punycode, lower case, no trailing dot; at most 232 characters. */
+    domain: text("domain").notNull(),
+    /** 32 CSPRNG bytes, base64url (43 characters); published in DNS. */
+    token: text("token").notNull(),
+    status: text("status").notNull().default("pending"),
+    endReason: text("end_reason"),
+    createdBy: uuid("created_by")
+      .notNull()
+      .references(() => users.id),
+    createdAt: timestamptz("created_at").notNull(),
+    updatedAt: timestamptz("updated_at").notNull(),
+    expiresAt: timestamptz("expires_at").notNull(),
+    nextCheckAt: timestamptz("next_check_at"),
+    lastCheckedAt: timestamptz("last_checked_at"),
+    scheduledChecks: integer("scheduled_checks").notNull().default(0),
+    manualChecks: integer("manual_checks").notNull().default(0),
+    manualWindowStart: timestamptz("manual_window_start"),
+    lastManualAt: timestamptz("last_manual_at"),
+    failedChecks: integer("failed_checks").notNull().default(0),
+    firstFailedAt: timestamptz("first_failed_at"),
+    verifiedAt: timestamptz("verified_at"),
+    endedAt: timestamptz("ended_at"),
+    releasePending: boolean("release_pending").notNull().default(false),
+  },
+  (t) => [
+    uniqueIndex("org_domains_open")
+      .on(t.orgId, t.domain)
+      .where(sql`${t.status} IN ('pending', 'verified')`),
+    index("org_domains_due")
+      .on(t.nextCheckAt)
+      .where(sql`${t.status} IN ('pending', 'verified')`),
+    index("org_domains_release")
+      .on(t.updatedAt)
+      .where(sql`${t.releasePending}`),
+    index("org_domains_list").on(t.orgId, t.id.desc()),
+    index("org_domains_quota").on(t.orgId, t.createdAt),
+    check("org_domains_id_v7", sql`uuid_extract_version(${t.id}) = 7`),
+    check(
+      "org_domains_domain",
+      sql`char_length(${t.domain}) <= 232 AND ${t.domain} ~ '^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?[.])+[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$'`,
+    ),
+    check("org_domains_token", sql`${t.token} ~ '^[A-Za-z0-9_-]{43}$'`),
+    check(
+      "org_domains_status",
+      sql`${t.status} IN ('pending', 'verified', 'failed', 'removed', 'released')`,
+    ),
+    check(
+      "org_domains_end_reason",
+      sql`(${t.status} IN ('pending', 'verified')) = (${t.endReason} IS NULL) AND (${t.endReason} IS NULL OR (${t.status} = 'failed' AND ${t.endReason} IN ('expired', 'held_elsewhere', 'org_archived')) OR (${t.status} = 'removed' AND ${t.endReason} = 'removed_by_admin') OR (${t.status} = 'released' AND ${t.endReason} IN ('reverification_failed', 'org_archived')))`,
+    ),
+    check(
+      "org_domains_open_times",
+      sql`(${t.status} IN ('pending', 'verified')) = (${t.nextCheckAt} IS NOT NULL) AND (${t.status} IN ('pending', 'verified')) = (${t.endedAt} IS NULL)`,
+    ),
+    check(
+      "org_domains_verified_at",
+      sql`(${t.status} IN ('verified', 'released') AND ${t.verifiedAt} IS NOT NULL) OR (${t.status} IN ('pending', 'failed') AND ${t.verifiedAt} IS NULL) OR ${t.status} = 'removed'`,
+    ),
+    check(
+      "org_domains_failures",
+      sql`${t.failedChecks} >= 0 AND (${t.failedChecks} = 0) = (${t.firstFailedAt} IS NULL)`,
+    ),
+    check(
+      "org_domains_counts",
+      sql`${t.scheduledChecks} >= 0 AND ${t.manualChecks} >= 0 AND (${t.manualChecks} = 0 OR ${t.manualWindowStart} IS NOT NULL)`,
+    ),
+    check(
+      "org_domains_release_pending",
+      sql`NOT ${t.releasePending} OR ${t.status} NOT IN ('pending', 'verified')`,
+    ),
+    check("org_domains_expires", sql`${t.expiresAt} > ${t.createdAt}`),
+    check("org_domains_updated", sql`${t.updatedAt} >= ${t.createdAt}`),
+  ],
+);
+
 // new-module: tables (pnpm new-module adds an export above, P4-09)

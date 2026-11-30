@@ -96,6 +96,8 @@ export const rolePasswordKeys = {
   directory_owner: "DIRECTORY_OWNER_PASSWORD",
   directory_reader: "DIRECTORY_READER_PASSWORD",
   directory_writer: "DIRECTORY_WRITER_PASSWORD",
+  // P6-06d (ADR 0086, owner condition C6): the worker's domain claims.
+  directory_domain_writer: "DIRECTORY_DOMAIN_WRITER_PASSWORD",
 } as const;
 export type Role = keyof typeof rolePasswordKeys;
 export const roles = Object.keys(rolePasswordKeys) as Role[];

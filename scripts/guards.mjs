@@ -868,6 +868,8 @@ export const bootstrapObjects = {
     "directory_owner",
     "directory_reader",
     "directory_writer",
+    // P6-06d (ADR 0086, owner condition C6).
+    "directory_domain_writer",
   ],
   schemas: ["bricx", "extensions", "bricx_migrations", "app"],
   publications: ["powersync"],

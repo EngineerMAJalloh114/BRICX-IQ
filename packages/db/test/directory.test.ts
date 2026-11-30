@@ -1,6 +1,9 @@
 // P6-01 (ADR 0071; owner condition C3): @bricx/db/directory's public
 // surface, without a database. P6-01 ships no function that writes a
 // domain: the export list is pinned, so adding one is a reviewed change.
+// P6-06d (ADR 0086, C6) adds the one reviewed domain writer: the
+// directory_domain_writer handle (claim and release through the definer
+// functions only).
 import { createServer } from "node:net";
 import { inspect } from "node:util";
 import { describe, expect, test } from "vitest";
@@ -8,13 +11,17 @@ import { DatabaseUnavailableError } from "../src/database.js";
 import * as directory from "../src/directory.js";
 
 describe("@bricx/db/directory exports (C3)", () => {
-  test("exactly the pinned names: a reader, a writer of reservations, no domain writer", () => {
+  test("exactly the pinned names: a reader, a writer of reservations, one domain writer (P6-06d)", () => {
     expect(Object.keys(directory).sort()).toEqual(
       [
         // P6-06 (ADR 0077, D3): the cell id shape (the ?cell= lookup).
         "CELL_ID_MAX",
         "DIRECTORY_READER_ROLE",
         "DIRECTORY_WRITER_ROLE",
+        // P6-06d (ADR 0086): the domain writer, its role and its error.
+        "DIRECTORY_DOMAIN_WRITER_ROLE",
+        "DirectoryDomainError",
+        "openDirectoryDomainWriter",
         "DirectoryRegistrationError",
         "DirectoryRoleError",
         "EMAIL_DOMAIN_MAX",
@@ -30,7 +37,7 @@ describe("@bricx/db/directory exports (C3)", () => {
       Object.keys(directory).filter(
         (n) => /domain/i.test(n) && /write|insert|add|register|verify/i.test(n),
       ),
-    ).toEqual([]);
+    ).toEqual(["DIRECTORY_DOMAIN_WRITER_ROLE", "openDirectoryDomainWriter"]);
   });
 
   test("the shapes the table CHECKs enforce", () => {

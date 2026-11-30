@@ -171,6 +171,16 @@ const DEFAULT_MAX_CONNECTIONS = 10;
 const inTransaction = new AsyncLocalStorage<true>();
 
 /**
+ * Set while a directory transaction runs. Separate from inTransaction in
+ * one direction only: a directory transaction inside a cell withTx() is
+ * allowed (another database; P6-06d: the worker claims a domain while it
+ * holds the cell row FOR UPDATE, ADR 0086). A directory transaction
+ * inside another, and a cell withTx() or withRelayTx() inside a directory
+ * transaction, are still refused.
+ */
+const inDirectoryTransaction = new AsyncLocalStorage<true>();
+
+/**
  * Opens a lazy pool for `url`. The secret is revealed here and nowhere
  * else; the pool connects on first use.
  */
@@ -202,7 +212,10 @@ export function openDatabase(
     async withTx<T>(context: TxContext, fn: (tx: Tx) => Promise<T>) {
       // Synchronous up to here: the copy is taken at the call.
       const ctx = validateTxContext(context);
-      if (inTransaction.getStore() === true) {
+      if (
+        inTransaction.getStore() === true ||
+        inDirectoryTransaction.getStore() === true
+      ) {
         throw new NestedTransactionError();
       }
       if (closed !== undefined) throw new DatabaseUnavailableError();
@@ -298,7 +311,10 @@ export function openRelayDatabase(
       }
     },
     async withRelayTx<T>(fn: (tx: Tx) => Promise<T>) {
-      if (inTransaction.getStore() === true) {
+      if (
+        inTransaction.getStore() === true ||
+        inDirectoryTransaction.getStore() === true
+      ) {
         throw new NestedTransactionError();
       }
       if (closed !== undefined) throw new DatabaseUnavailableError();
@@ -339,8 +355,9 @@ export interface DirectoryDatabase {
    * (`onWrongRole()` is thrown otherwise, and `fn` never runs), setting a
    * transaction-local statement_timeout and, for a read-only handle,
    * SET TRANSACTION READ ONLY. No tenant context: the directory is global.
-   * Nesting is NestedTransactionError; a failure to connect is
-   * DatabaseUnavailableError (no detail).
+   * Nesting in another directory transaction is NestedTransactionError
+   * (inside a cell withTx() it is allowed: another database); a failure to
+   * connect is DatabaseUnavailableError (no detail).
    */
   transaction<T>(fn: (tx: Tx) => Promise<T>): Promise<T>;
   /** Closes every connection; the handle cannot be used afterwards. */
@@ -386,13 +403,13 @@ export function openDirectoryDatabase(
       }
     },
     async transaction<T>(fn: (tx: Tx) => Promise<T>) {
-      if (inTransaction.getStore() === true) {
+      if (inDirectoryTransaction.getStore() === true) {
         throw new NestedTransactionError();
       }
       if (closed !== undefined) throw new DatabaseUnavailableError();
       const progress = { started: false };
       try {
-        return await inTransaction.run(true, () =>
+        return await inDirectoryTransaction.run(true, () =>
           orm.transaction(async (tx) => {
             if (who.readOnly) await tx.execute(sql`SET TRANSACTION READ ONLY`);
             const found = await tx.execute<{ role: string }>(

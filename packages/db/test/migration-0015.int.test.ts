@@ -1094,6 +1094,8 @@ describe("SECURITY DEFINER functions and clause (d)", () => {
     );
     expect(rows.map((r) => r.name)).toEqual([
       "app.access_grants_due",
+      // P6-06d (ADR 0086): the domains sweep's read; writes nothing.
+      "app.domains_due",
       "app.invitation_batches_stale",
       "app.invitation_by_token_hash",
       "app.invitations_due",

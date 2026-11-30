@@ -34,6 +34,8 @@ export const MFA_ADMIN_PERMISSIONS: readonly PermissionName[] = Object.freeze([
   "org.access_grant.grant",
   "org.access_grant.revoke",
   "org.region_config.update",
+  // P6-06d (ADR 0086, D6): claiming, re-checking and removing a domain.
+  "org.domain.manage",
   "org.audit.export",
   "project.member.assign",
   "report.dashboard.export",

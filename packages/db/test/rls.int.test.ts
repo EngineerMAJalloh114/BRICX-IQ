@@ -164,6 +164,8 @@ const SEED_PARENTS: Readonly<Record<string, readonly string[]>> = {
   ],
   // P5-07 (ADR 0068): actor_id names a user (system tenant table, not seeded here).
   "bricx.sod_actions": ["bricx.users"],
+  // P6-06d (ADR 0086): a claim names its organisation and author.
+  "bricx.org_domains": ["bricx.organizations", "bricx.users"],
 };
 
 /**
@@ -389,6 +391,14 @@ const SEED_VALUES: Readonly<
     row_no: "1",
     email_normalised: `seed-${p.org.slice(-12)}@site.example`,
     role_id: p.role,
+  }),
+  // P6-06d (ADR 0086): a pending claim (the guard's only start) of a
+  // per-party domain, a 43-character token, its next check and expiry.
+  "bricx.org_domains": (p) => ({
+    domain: `seed-${p.org.slice(-12)}.site.example`,
+    token: "A".repeat(43),
+    next_check_at: "2026-01-01T00:01:00Z",
+    expires_at: "2026-01-08T00:00:00Z",
   }),
 };
 
@@ -676,6 +686,8 @@ describe("app.current_org(), app.current_user_id(), app.has_project(uuid)", () =
       "app.access_grants_due(integer)",
       "app.current_org()",
       "app.current_user_id()",
+      // P6-06d (ADR 0086): the domains sweep's due read.
+      "app.domains_due(integer)",
       // P6-06b (ADR 0084): the SQL copy of EXTERNAL_ORG_KEYS.
       "app.external_org_keys()",
       "app.has_project(uuid)",
@@ -1477,8 +1489,27 @@ describe("the migrator's guard (deny-by-default, condition 2)", () => {
           // P6-06c (ADR 0085).
           "bricx.ownership_transfers": ["SELECT"],
           "bricx.invitation_batches": ["SELECT"],
+          // P6-06d (ADR 0086).
+          "bricx.org_domains": ["SELECT"],
         }),
       ).toBeUndefined();
+      // P6-06d (ADR 0086): the P6-06c list alone no longer passes.
+      expect(
+        await guardProblem(client, [], [], {
+          "bricx.users": ["SELECT", "INSERT", "UPDATE"],
+          "bricx.roles": ["SELECT"],
+          "bricx.role_permissions": ["SELECT"],
+          "bricx.memberships": ["SELECT"],
+          "bricx.project_memberships": ["SELECT"],
+          "bricx.access_grants": ["SELECT"],
+          "bricx.invitations": ["SELECT"],
+          "bricx.ownership_transfers": ["SELECT"],
+          "bricx.invitation_batches": ["SELECT"],
+        }),
+      ).toEqual({
+        code: "owner_policy_unlisted",
+        relation: "bricx.org_domains",
+      });
       // P6-06c (ADR 0085): likewise the two new tables; the P6-06 list
       // alone no longer passes (invitation_batches is first by name).
       expect(

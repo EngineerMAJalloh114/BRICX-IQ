@@ -1,6 +1,6 @@
 # 0071. Global directory service: launch cells, a separate directory database and a public resolve route
 
-- Status: Accepted
+- Status: Accepted; D5 cache note settled by the owner 2026-11-16 (P6-06d ruling D9, ADR 0086 D11): a resolve 200 stays cached one day, a 404 is cached 60 s
 - Date: 2026-11-06
 - Deciders: Mohamed Abass Jalloh
 - Source: ROADMAP P6-01 (🌍); P6-01 task plan approved 2026-11-06 with D1 confirmed by the owner, D2–D8 as proposed and owner conditions C1–C7; ADR 0020 (region cells), ADR 0035 (bootstrap roles), ADR 0052 (migrator), ADR 0062 (`@Public()`), CLAUDE.md rules 4 and 5
@@ -72,7 +72,7 @@ In P6-01 the module is registered by `createApp` only when `DIRECTORY_DATABASE_U
 
 - `@Public()`, added deliberately to the pinned route list in `apps/api/test/can-guard.test.ts` and the public list in `auth-routes.test.ts`.
 - Exactly one of `org_slug` or `email_domain`, or 422 `validation_failed`. Input is bounded (slug at most 63, domain at most 253 characters) before any query. It is normalised: lower-case, and one trailing dot stripped from a domain.
-- 200 `{ cell, apiBaseUrl, keycloakUrl }`. Never the organisation's id or name. `Cache-Control: public, max-age=86400`, because the cell is immutable (for architect review: one day, so a released slug from P6-02 stops being served within a day).
+- 200 `{ cell, apiBaseUrl, keycloakUrl }`. Never the organisation's id or name. `Cache-Control: public, max-age=86400`, because the cell is immutable (architect-reviewed 2026-11-16, P6-06d ruling D9: one day, so a released slug from P6-02 stops being served within a day).
 - Unknown: 404 `directory.not_found` (a new envelope code, 404, with `errors:directory.not_found` in en, fr and ar; the fr and ar text is machine-drafted, like the rest), with the identical body for both keys (apart from the correlation id) and `Cache-Control: public, max-age=60`.
 - The handler sets `Cache-Control` once it has the answer. Nest's `@Header()` is not used, because it would also stamp a 422 or a 503 with the one-day header. A 422 or a 503 carries no public cache header (tested).
 - **An organisation slug's existence is discoverable by design.** The route exists to say which cell serves a slug, so it answers 200 for a slug that exists and 404 for one that does not. The mitigation for enumeration is the edge WAF rate limit (a P13 Also line). No rate limiter is installed in P6-01: `@nestjs/throttler` has a DEPENDENCIES.md row but is not installed. A verified domain is discoverable the same way.

@@ -200,6 +200,14 @@ export interface CreateAccessGrant {
   expiresAt: string;
 }
 
+export interface CreateDomain {
+  /**
+     * @minLength 1
+     * @maxLength 253
+     */
+  domain: string;
+}
+
 export interface CreateInvitation {
   /** @maxLength 320 */
   email: string;
@@ -296,7 +304,7 @@ export interface CreateRole {
      */
   name: string;
   /**
-     * @maxItems 198
+     * @maxItems 200
      * @items.maxLength 72
      */
   permissions: string[];
@@ -386,6 +394,107 @@ export interface DeviceOutput {
   lastSeenAt: string;
   trusted: boolean;
   revokedAt: string[];
+}
+
+export type DomainClaimOutputStatus = typeof DomainClaimOutputStatus[keyof typeof DomainClaimOutputStatus];
+
+
+export const DomainClaimOutputStatus = {
+  pending: 'pending',
+  verified: 'verified',
+  failed: 'failed',
+  removed: 'removed',
+  released: 'released',
+} as const;
+
+export type DomainClaimOutputEndReason = typeof DomainClaimOutputEndReason[keyof typeof DomainClaimOutputEndReason] | null;
+
+
+export const DomainClaimOutputEndReason = {
+  expired: 'expired',
+  held_elsewhere: 'held_elsewhere',
+  org_archived: 'org_archived',
+  removed_by_admin: 'removed_by_admin',
+  reverification_failed: 'reverification_failed',
+} as const;
+
+export interface DomainClaimOutput {
+  /**
+     * @maxLength 36
+     * @pattern ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+     */
+  id: string;
+  domain: string;
+  status: DomainClaimOutputStatus;
+  endReason: DomainClaimOutputEndReason;
+  recordName: string;
+  recordValue: string[];
+  createdAt: string;
+  expiresAt: string;
+  verifiedAt: string[];
+  endedAt: string[];
+  lastCheckedAt: string[];
+  nextCheckAt: string[];
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  failedChecks: number;
+}
+
+export type DomainListOutputItemsItemStatus = typeof DomainListOutputItemsItemStatus[keyof typeof DomainListOutputItemsItemStatus];
+
+
+export const DomainListOutputItemsItemStatus = {
+  pending: 'pending',
+  verified: 'verified',
+  failed: 'failed',
+  removed: 'removed',
+  released: 'released',
+} as const;
+
+export type DomainListOutputItemsItemEndReason = typeof DomainListOutputItemsItemEndReason[keyof typeof DomainListOutputItemsItemEndReason] | null;
+
+
+export const DomainListOutputItemsItemEndReason = {
+  expired: 'expired',
+  held_elsewhere: 'held_elsewhere',
+  org_archived: 'org_archived',
+  removed_by_admin: 'removed_by_admin',
+  reverification_failed: 'reverification_failed',
+} as const;
+
+export type DomainListOutputItemsItem = {
+  /**
+     * @maxLength 36
+     * @pattern ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$
+     */
+  id: string;
+  domain: string;
+  status: DomainListOutputItemsItemStatus;
+  endReason: DomainListOutputItemsItemEndReason;
+  recordName: string;
+  /** @nullable */
+  recordValue: string | null;
+  createdAt: string;
+  expiresAt: string;
+  /** @nullable */
+  verifiedAt: string | null;
+  /** @nullable */
+  endedAt: string | null;
+  /** @nullable */
+  lastCheckedAt: string | null;
+  /** @nullable */
+  nextCheckAt: string | null;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  failedChecks: number;
+};
+
+export interface DomainListOutput {
+  items: DomainListOutputItemsItem[];
 }
 
 export type EffectiveRegionConfigOutputCurrencySource = typeof EffectiveRegionConfigOutputCurrencySource[keyof typeof EffectiveRegionConfigOutputCurrencySource];
@@ -624,6 +733,10 @@ export const ErrorEnvelopeCode = {
   ownershiptransfer_required: 'ownership.transfer_required',
   invitationbulk_running: 'invitation.bulk_running',
   invitationbulk_quota: 'invitation.bulk_quota',
+  email_domainduplicate: 'email_domain.duplicate',
+  email_domainnot_allowed: 'email_domain.not_allowed',
+  email_domainlimit_reached: 'email_domain.limit_reached',
+  email_domainclaim_quota: 'email_domain.claim_quota',
 } as const;
 
 export type ErrorEnvelopeIssuesItemCode = typeof ErrorEnvelopeIssuesItemCode[keyof typeof ErrorEnvelopeIssuesItemCode];
@@ -1747,7 +1860,7 @@ export interface UpdateRole {
      */
   name?: string;
   /**
-     * @maxItems 198
+     * @maxItems 200
      * @items.maxLength 72
      */
   permissions?: string[];
@@ -2371,6 +2484,245 @@ export const directoryControllerResolve = async (params?: DirectoryControllerRes
   {
     ...options,
     method: 'GET'
+
+
+  }
+);}
+
+
+
+export type domainsControllerCreateResponse201 = {
+  data: DomainClaimOutput
+  status: 201
+}
+
+export type domainsControllerCreateResponse429 = {
+  data: ErrorEnvelope
+  status: 429
+}
+
+export type domainsControllerCreateResponseDefault = {
+  data: ErrorEnvelope
+  status: Exclude<HTTPStatusCodes, 201 | 429>
+}
+
+export type domainsControllerCreateResponseSuccess = (domainsControllerCreateResponse201) & {
+  headers: Headers;
+};
+export type domainsControllerCreateResponseError = (domainsControllerCreateResponse429 | domainsControllerCreateResponseDefault) & {
+  headers: Headers;
+};
+
+export type domainsControllerCreateResponse = (domainsControllerCreateResponseSuccess | domainsControllerCreateResponseError)
+
+export const getDomainsControllerCreateUrl = () => {
+
+
+
+
+  return `/v1/domains`
+}
+
+export const domainsControllerCreate = async (createDomain: CreateDomain, options?: Parameters<typeof customFetch>[1]): Promise<domainsControllerCreateResponse> => {
+
+    const getHeaders = (h?: NonNullable<RequestInit['headers']>): Record<string, string | readonly string[]> => {
+    if (!h) return {};
+    if (h instanceof Headers) return Object.fromEntries(h.entries());
+    if (Symbol.iterator in h) {
+      return Object.fromEntries(
+        Array.from(h as Iterable<Iterable<string>>, (entry) => Array.from(entry) as [string, string]),
+      );
+    }
+    const headers: Record<string, string | readonly string[]> = {};
+    for (const [name, value] of Object.entries<string | readonly string[] | undefined>(h)) {
+      if (value !== undefined) headers[name] = value;
+    }
+    return headers;
+  };
+return customFetch<domainsControllerCreateResponse>(getDomainsControllerCreateUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...getHeaders(options?.headers) },
+    body: JSON.stringify(createDomain)
+  }
+);}
+
+
+
+export type domainsControllerListResponse200 = {
+  data: DomainListOutput
+  status: 200
+}
+
+export type domainsControllerListResponse429 = {
+  data: ErrorEnvelope
+  status: 429
+}
+
+export type domainsControllerListResponseDefault = {
+  data: ErrorEnvelope
+  status: Exclude<HTTPStatusCodes, 200 | 429>
+}
+
+export type domainsControllerListResponseSuccess = (domainsControllerListResponse200) & {
+  headers: Headers;
+};
+export type domainsControllerListResponseError = (domainsControllerListResponse429 | domainsControllerListResponseDefault) & {
+  headers: Headers;
+};
+
+export type domainsControllerListResponse = (domainsControllerListResponseSuccess | domainsControllerListResponseError)
+
+export const getDomainsControllerListUrl = () => {
+
+
+
+
+  return `/v1/domains`
+}
+
+export const domainsControllerList = async ( options?: Parameters<typeof customFetch>[1]): Promise<domainsControllerListResponse> => {
+
+  return customFetch<domainsControllerListResponse>(getDomainsControllerListUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type domainsControllerGetResponse200 = {
+  data: DomainClaimOutput
+  status: 200
+}
+
+export type domainsControllerGetResponse429 = {
+  data: ErrorEnvelope
+  status: 429
+}
+
+export type domainsControllerGetResponseDefault = {
+  data: ErrorEnvelope
+  status: Exclude<HTTPStatusCodes, 200 | 429>
+}
+
+export type domainsControllerGetResponseSuccess = (domainsControllerGetResponse200) & {
+  headers: Headers;
+};
+export type domainsControllerGetResponseError = (domainsControllerGetResponse429 | domainsControllerGetResponseDefault) & {
+  headers: Headers;
+};
+
+export type domainsControllerGetResponse = (domainsControllerGetResponseSuccess | domainsControllerGetResponseError)
+
+export const getDomainsControllerGetUrl = (id: string,) => {
+
+
+
+
+  return `/v1/domains/${id}`
+}
+
+export const domainsControllerGet = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<domainsControllerGetResponse> => {
+
+  return customFetch<domainsControllerGetResponse>(getDomainsControllerGetUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+export type domainsControllerRemoveResponse204 = {
+  data: void
+  status: 204
+}
+
+export type domainsControllerRemoveResponse429 = {
+  data: ErrorEnvelope
+  status: 429
+}
+
+export type domainsControllerRemoveResponseDefault = {
+  data: ErrorEnvelope
+  status: Exclude<HTTPStatusCodes, 204 | 429>
+}
+
+export type domainsControllerRemoveResponseSuccess = (domainsControllerRemoveResponse204) & {
+  headers: Headers;
+};
+export type domainsControllerRemoveResponseError = (domainsControllerRemoveResponse429 | domainsControllerRemoveResponseDefault) & {
+  headers: Headers;
+};
+
+export type domainsControllerRemoveResponse = (domainsControllerRemoveResponseSuccess | domainsControllerRemoveResponseError)
+
+export const getDomainsControllerRemoveUrl = (id: string,) => {
+
+
+
+
+  return `/v1/domains/${id}`
+}
+
+export const domainsControllerRemove = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<domainsControllerRemoveResponse> => {
+
+  return customFetch<domainsControllerRemoveResponse>(getDomainsControllerRemoveUrl(id),
+  {
+    ...options,
+    method: 'DELETE'
+
+
+  }
+);}
+
+
+
+export type domainsControllerCheckResponse202 = {
+  data: DomainClaimOutput
+  status: 202
+}
+
+export type domainsControllerCheckResponse429 = {
+  data: ErrorEnvelope
+  status: 429
+}
+
+export type domainsControllerCheckResponseDefault = {
+  data: ErrorEnvelope
+  status: Exclude<HTTPStatusCodes, 202 | 429>
+}
+
+export type domainsControllerCheckResponseSuccess = (domainsControllerCheckResponse202) & {
+  headers: Headers;
+};
+export type domainsControllerCheckResponseError = (domainsControllerCheckResponse429 | domainsControllerCheckResponseDefault) & {
+  headers: Headers;
+};
+
+export type domainsControllerCheckResponse = (domainsControllerCheckResponseSuccess | domainsControllerCheckResponseError)
+
+export const getDomainsControllerCheckUrl = (id: string,) => {
+
+
+
+
+  return `/v1/domains/${id}/check`
+}
+
+export const domainsControllerCheck = async (id: string, options?: Parameters<typeof customFetch>[1]): Promise<domainsControllerCheckResponse> => {
+
+  return customFetch<domainsControllerCheckResponse>(getDomainsControllerCheckUrl(id),
+  {
+    ...options,
+    method: 'POST'
 
 
   }

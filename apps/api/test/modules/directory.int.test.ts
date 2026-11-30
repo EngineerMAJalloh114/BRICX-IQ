@@ -132,3 +132,55 @@ describe("GET /v1/directory/resolve against the directory database", () => {
     }
   });
 });
+
+// P6-06d (ADR 0086, owner condition 6, DW1): a domain with a non-ASCII
+// character is looked up as its punycode, as claims store it; an ASCII
+// domain is read exactly as before (the tests above are unchanged).
+describe("GET /v1/directory/resolve: an IDN e-mail domain (P6-06d)", () => {
+  test("Unicode resolves as its punycode; an invalid IDN is 422", async () => {
+    const owner = await pg.connectAs("directory_owner", directoryDatabase);
+    try {
+      await owner.query(
+        "INSERT INTO directory.org_email_domains (domain, org_id, verified_at) VALUES ('xn--bcher-bau-q9a.example', $1, now())",
+        [ORG_A],
+      );
+    } finally {
+      await owner.end();
+    }
+    const acme = {
+      status: 200,
+      cache: "public, max-age=86400",
+      body: {
+        cell: "af-south-1",
+        apiBaseUrl: "https://api.af-south-1.bricx.invalid",
+        keycloakUrl: "https://id.af-south-1.bricx.invalid/realms/bricx",
+      },
+    };
+    expect(
+      await resolve(`email_domain=${encodeURIComponent("Bücher-Bau.example")}`),
+    ).toEqual(acme);
+    expect(
+      await resolve(
+        `email_domain=${encodeURIComponent("bücher-bau.example.")}`,
+      ),
+    ).toEqual(acme);
+    expect(await resolve("email_domain=xn--bcher-bau-q9a.example")).toEqual(
+      acme,
+    );
+    const invalid = await resolve(
+      `email_domain=${encodeURIComponent("bü cher.example")}`,
+    );
+    expect(invalid.status).toBe(422);
+  });
+
+  test("exact domain only: a subdomain of a verified domain is not routed by it (owner condition C6, S16)", async () => {
+    const unknown = await resolve("email_domain=nobody.example");
+    expect(unknown.status).toBe(404);
+    expect(await resolve("email_domain=mail.beta.example")).toEqual(unknown);
+    expect(
+      await resolve(
+        `email_domain=${encodeURIComponent("mail.bücher-bau.example")}`,
+      ),
+    ).toEqual(unknown);
+  });
+});

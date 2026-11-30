@@ -44,7 +44,7 @@ const open = {
 };
 
 describe("the topic registry", () => {
-  it("holds exactly system.ping on queue system, payload {} (ADR 0056), the module template's topic (P4-09), sessions.revoked (P5-03, ADR 0063; cause and delivery options since P5-04), sync.revoke (P5-04, ADR 0065), users.mfa_check (P5-05, ADR 0066), access_grants.expire (P5-06, ADR 0067) and the invitation send and activate topics (P6-06, ADR 0077: ids and the send number only)", () => {
+  it("holds exactly system.ping on queue system, payload {} (ADR 0056), the module template's topic (P4-09), sessions.revoked (P5-03, ADR 0063; cause and delivery options since P5-04), sync.revoke (P5-04, ADR 0065), users.mfa_check (P5-05, ADR 0066), access_grants.expire (P5-06, ADR 0067) and the invitation send and activate topics (P6-06, ADR 0077: ids and the send number only), and the domain check and release topics (P6-06d, ADR 0086: ids only)", () => {
     expect(OUTBOX_TOPICS).toEqual({
       "system.ping": { queue: "system", keys: [], maxBytes: 2 },
       "template_items.created": {
@@ -114,6 +114,20 @@ describe("the topic registry", () => {
         queue: "memberships",
         keys: ["transferId", "toUserId", "expiresAt"],
         maxBytes: 192,
+        delivery: { attempts: 40, backoffMs: 1_000, maxBackoffMs: 60_000 },
+      },
+      // P6-06d (ADR 0086): a manual domain check and an owed directory
+      // release, by claim id and its author; never the domain or the token.
+      "domains.check": {
+        queue: "domains",
+        keys: ["domainId", "createdBy"],
+        maxBytes: 128,
+        delivery: { attempts: 5, backoffMs: 1_000, maxBackoffMs: 60_000 },
+      },
+      "domains.release": {
+        queue: "domains",
+        keys: ["domainId", "createdBy"],
+        maxBytes: 128,
         delivery: { attempts: 40, backoffMs: 1_000, maxBackoffMs: 60_000 },
       },
       // new-module: OUTBOX_TOPICS (pnpm new-module adds an entry above, P4-09)

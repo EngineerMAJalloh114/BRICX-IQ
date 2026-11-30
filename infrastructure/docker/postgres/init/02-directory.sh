@@ -9,8 +9,12 @@
 #   deployment); its table grants come from the directory migrations;
 # - directory_writer: INSERT on directory.org_directory only, plus the
 #   SELECT its conflict check needs (registerOrganization), from the same
-#   migrations.
-# Only these three roles may connect to bricx_directory, and none of them
+#   migrations;
+# - directory_domain_writer (P6-06d, ADR 0086, owner condition C6): the
+#   worker's role; EXECUTE on directory.claim_domain() and
+#   directory.release_domain() only, no table privilege (directory
+#   migration 0001 grants it).
+# Only these four roles may connect to bricx_directory, and none of them
 # may connect to the cell database (01-bootstrap.sh revoked CONNECT there
 # from PUBLIC) or powersync_storage. Runs once, as the image's bootstrap
 # superuser, on the first start of an empty postgres-data volume, after
@@ -23,7 +27,8 @@
 set -euo pipefail
 
 for var in POSTGRES_USER POSTGRES_DB DIRECTORY_OWNER_PASSWORD \
-  DIRECTORY_READER_PASSWORD DIRECTORY_WRITER_PASSWORD; do
+  DIRECTORY_READER_PASSWORD DIRECTORY_WRITER_PASSWORD \
+  DIRECTORY_DOMAIN_WRITER_PASSWORD; do
   if [ -z "${!var:-}" ]; then
     echo "02-directory.sh: $var is empty; run pnpm dev:up to complete .env" >&2
     exit 1
@@ -44,7 +49,8 @@ psql --no-psqlrc --set ON_ERROR_STOP=1 \
   --set directory_db="$directory_db" \
   --set directory_owner_password="$DIRECTORY_OWNER_PASSWORD" \
   --set directory_reader_password="$DIRECTORY_READER_PASSWORD" \
-  --set directory_writer_password="$DIRECTORY_WRITER_PASSWORD" <<'SQL'
+  --set directory_writer_password="$DIRECTORY_WRITER_PASSWORD" \
+  --set directory_domain_writer_password="$DIRECTORY_DOMAIN_WRITER_PASSWORD" <<'SQL'
 BEGIN;
 -- Every attribute explicit, as in 01-bootstrap.sh.
 CREATE ROLE directory_owner WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
@@ -53,15 +59,19 @@ CREATE ROLE directory_reader WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
   NOREPLICATION NOBYPASSRLS PASSWORD :'directory_reader_password';
 CREATE ROLE directory_writer WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
   NOREPLICATION NOBYPASSRLS PASSWORD :'directory_writer_password';
+CREATE ROLE directory_domain_writer WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE
+  NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD :'directory_domain_writer_password';
 -- Pinned search_path; pg_temp last.
 ALTER ROLE directory_owner SET search_path = directory, pg_temp;
 ALTER ROLE directory_reader SET search_path = directory, pg_temp;
 ALTER ROLE directory_writer SET search_path = directory, pg_temp;
+ALTER ROLE directory_domain_writer SET search_path = directory, pg_temp;
 -- Nobody connects or creates temporary objects by default; only the
 -- directory roles connect, and only here.
 REVOKE ALL ON DATABASE :"directory_db" FROM PUBLIC;
 GRANT CONNECT ON DATABASE :"directory_db"
-  TO directory_owner, directory_reader, directory_writer;
+  TO directory_owner, directory_reader, directory_writer,
+  directory_domain_writer;
 COMMIT;
 SQL
 
@@ -74,7 +84,8 @@ REVOKE ALL ON SCHEMA public FROM PUBLIC;
 -- privileges: each migration grants exactly what each role needs.
 CREATE SCHEMA directory AUTHORIZATION directory_owner;
 REVOKE ALL ON SCHEMA directory FROM PUBLIC;
-GRANT USAGE ON SCHEMA directory TO directory_reader, directory_writer;
+GRANT USAGE ON SCHEMA directory
+  TO directory_reader, directory_writer, directory_domain_writer;
 -- Migration history: directory_owner's alone (ADR 0052's pattern).
 CREATE SCHEMA directory_migrations AUTHORIZATION directory_owner;
 REVOKE ALL ON SCHEMA directory_migrations FROM PUBLIC;

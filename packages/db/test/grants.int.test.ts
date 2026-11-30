@@ -277,6 +277,12 @@ beforeAll(async () => {
      VALUES ($1, $2, $3, 1, $4, $4)`,
     [nextId(), ORG_A, users.owner, T0],
   );
+  // P6-06d (ADR 0086): one pending domain claim in org A, likewise.
+  await asAdmin(
+    `INSERT INTO bricx.org_domains (id, org_id, domain, token, created_by, created_at, updated_at, expires_at, next_check_at)
+     VALUES ($1, $2, 'seed-claim.site.example', $3, $4, $5, $5, $6, $6)`,
+    [nextId(), ORG_A, "A".repeat(43), users.owner, T0, T1],
+  );
 });
 afterAll(async () => {
   await relay.close();
@@ -629,6 +635,8 @@ describe("the four tables (P5-05, ADR 0066)", () => {
       { sig: "app.access_grants_due(integer)", ok: true },
       { sig: "app.current_org()", ok: false },
       { sig: "app.current_user_id()", ok: false },
+      // P6-06d (ADR 0086): the domains sweep's due read is the relay's.
+      { sig: "app.domains_due(integer)", ok: true },
       // P6-06b (ADR 0084): the SQL copy of EXTERNAL_ORG_KEYS (the views').
       { sig: "app.external_org_keys()", ok: false },
       { sig: "app.has_project(uuid)", ok: false },

@@ -56,6 +56,9 @@ export const expectedFlags: Record<Role, Flags> = {
   directory_owner: none,
   directory_reader: none,
   directory_writer: none,
+  // P6-06d (ADR 0086, owner condition C6): NOINHERIT is not checked here
+  // (rolinherit is not in Flags); EXECUTE on two functions is its only right.
+  directory_domain_writer: none,
 };
 
 const appPath = "search_path=bricx, extensions, pg_temp";
@@ -80,6 +83,7 @@ export const expectedRoleConfig: Record<Role, string[]> = {
   directory_owner: [directoryPath],
   directory_reader: [directoryPath],
   directory_writer: [directoryPath],
+  directory_domain_writer: [directoryPath],
 };
 
 /**
@@ -97,13 +101,18 @@ export const expectedConnect: Record<Role, string[]> = {
   directory_owner: [directoryDatabase],
   directory_reader: [directoryDatabase],
   directory_writer: [directoryDatabase],
+  directory_domain_writer: [directoryDatabase],
 };
 
 /** Every database the bootstrap creates, in the order checks visit them. */
 export const databases = [appDatabase, storageDatabase, directoryDatabase];
 
 /** The directory roles that run under the owner's grants (ADR 0071). */
-const directoryUsers = ["directory_reader", "directory_writer"] as const;
+const directoryUsers = [
+  "directory_reader",
+  "directory_writer",
+  "directory_domain_writer",
+] as const;
 
 /** The probe tables the checks use; created by createProbes(). */
 export const RLS_PROBE = "bricx.rls_probe";
@@ -739,6 +748,7 @@ async function directoryProblems(
           "directory",
           "directory_owner",
           [
+            "directory_domain_writer:USAGE",
             "directory_owner:CREATE",
             "directory_owner:USAGE",
             "directory_reader:USAGE",

@@ -120,6 +120,20 @@
         ]
       }
     },
+    "org.domain": {
+      "level": "org",
+      "createdBy": false,
+      "synced": false,
+      "appendOnly": false,
+      "actions": {
+        "read": [
+          "org"
+        ],
+        "manage": [
+          "org"
+        ]
+      }
+    },
     "project.project": {
       "level": "project",
       "createdBy": true,
@@ -731,6 +745,8 @@
     "org.access_grant.revoke.org",
     "org.audit.export.org",
     "org.audit.read.org",
+    "org.domain.manage.org",
+    "org.domain.read.org",
     "org.member.invite.org",
     "org.member.read.org",
     "org.member.remove.org",

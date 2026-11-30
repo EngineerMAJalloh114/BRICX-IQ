@@ -186,6 +186,24 @@ export const OUTBOX_TOPICS: Readonly<Record<string, OutboxTopic>> =
       maxBytes: 192,
       delivery: { attempts: 40, backoffMs: 1_000, maxBackoffMs: 60_000 },
     }),
+    // P6-06d (ADR 0086): a manual check an administrator asked for
+    // (domains.check) and a directory release an ended claim still owes
+    // (domains.release), by claim id and its author (the worker's
+    // transaction runs as them). Never the domain or the token. The
+    // worker's 60-second sweep runs the scheduled checks and is the
+    // releases' backstop.
+    "domains.check": topic({
+      queue: "domains",
+      keys: ["domainId", "createdBy"],
+      maxBytes: 128,
+      delivery: { attempts: 5, backoffMs: 1_000, maxBackoffMs: 60_000 },
+    }),
+    "domains.release": topic({
+      queue: "domains",
+      keys: ["domainId", "createdBy"],
+      maxBytes: 128,
+      delivery: { attempts: 40, backoffMs: 1_000, maxBackoffMs: 60_000 },
+    }),
     // new-module: OUTBOX_TOPICS (pnpm new-module adds an entry above, P4-09)
   });
 

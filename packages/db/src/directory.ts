@@ -9,10 +9,13 @@
 //   the same triple, a typed DirectoryRegistrationError otherwise. P6-02
 //   calls it synchronously before the cell commits the organisation (a
 //   recorded exception to CLAUDE.md rule 5, ADR 0071).
-// There is no function that writes a domain (C3): domain rows need DNS
-// verification first (P6-02, P6-06). Inputs are bounded and checked
-// against the same shapes as the table CHECKs before any query; errors
-// carry a code, never a value.
+// - openDirectoryDomainWriter() (P6-06d, ADR 0086, owner condition C6):
+//   directory_domain_writer, the worker's handle; it only calls
+//   directory.claim_domain() and directory.release_domain() (SECURITY
+//   DEFINER, directory migration 0001), the only writers of a domain row,
+//   after the worker saw the DNS TXT proof through two resolvers.
+// Inputs are bounded and checked against the same shapes as the table
+// CHECKs before any query; errors carry a code, never a value.
 import { sql } from "drizzle-orm";
 import {
   DatabaseUnavailableError,
@@ -27,6 +30,8 @@ import {
 export const DIRECTORY_READER_ROLE = "directory_reader";
 /** The role registerOrganization() uses (P6-02). */
 export const DIRECTORY_WRITER_ROLE = "directory_writer";
+/** The role the worker claims and releases verified domains as (P6-06d). */
+export const DIRECTORY_DOMAIN_WRITER_ROLE = "directory_domain_writer";
 /** Longest organisation slug (directory.org_directory's CHECK). */
 export const ORG_SLUG_MAX = 63;
 /** Longest e-mail domain (directory.org_email_domains's CHECK). */
@@ -292,6 +297,115 @@ export function openDirectoryWriter(
         if (outcome !== undefined) return outcome;
       }
       throw new DatabaseUnavailableError();
+    },
+    close: () => db.close(),
+  };
+}
+
+/** directory.claim_domain()'s answers (never an organisation id). */
+export type DomainClaim = "claimed" | "already_yours" | "held_elsewhere";
+/** directory.release_domain()'s answers. */
+export type DomainRelease = "released" | "not_held";
+
+export type DirectoryDomainCode =
+  /** A malformed domain or org id (no query ran). */
+  | "invalid_input"
+  /** The domain is on the free-mail denylist (P6002). */
+  | "blocked"
+  /** The directory does not know the organisation (23503). */
+  | "unknown_org"
+  /** The function answered something else. */
+  | "invalid_result";
+
+/** A domain claim or release refused: a code, never a value. */
+export class DirectoryDomainError extends Error {
+  readonly code: DirectoryDomainCode;
+
+  constructor(code: DirectoryDomainCode) {
+    super(`directory domain refused: ${code}`);
+    this.code = code;
+  }
+}
+Object.defineProperty(DirectoryDomainError.prototype, "name", {
+  value: "DirectoryDomainError",
+});
+
+export interface DirectoryDomainWriter {
+  ping(): Promise<void>;
+  /** Claims a verified `domain` for `orgId` (first verifier holds, D5). */
+  claimDomain(domain: string, orgId: string): Promise<DomainClaim>;
+  /** Releases `domain` when `orgId` holds it. */
+  releaseDomain(domain: string, orgId: string): Promise<DomainRelease>;
+  close(): Promise<void>;
+}
+
+const CLAIMS: ReadonlySet<unknown> = new Set([
+  "claimed",
+  "already_yours",
+  "held_elsewhere",
+]);
+const RELEASES: ReadonlySet<unknown> = new Set(["released", "not_held"]);
+const isClaim = (value: unknown): value is DomainClaim => CLAIMS.has(value);
+const isRelease = (value: unknown): value is DomainRelease =>
+  RELEASES.has(value);
+
+function checkDomainInput(domain: unknown, orgId: unknown): void {
+  if (
+    typeof domain !== "string" ||
+    typeof orgId !== "string" ||
+    !isEmailDomain(domain) ||
+    orgId.length !== 36 ||
+    !CANONICAL_UUID.test(orgId)
+  ) {
+    throw new DirectoryDomainError("invalid_input");
+  }
+}
+
+/** The directory_domain_writer handle (DIRECTORY_DOMAIN_DATABASE_URL). */
+export function openDirectoryDomainWriter(
+  url: SecretUrl,
+  options: DatabaseOptions = {},
+): DirectoryDomainWriter {
+  const db = openDirectoryDatabase(
+    url,
+    {
+      role: DIRECTORY_DOMAIN_WRITER_ROLE,
+      readOnly: false,
+      onWrongRole: () => new DirectoryRoleError(),
+    },
+    options,
+  );
+  return {
+    ping: () => db.ping(),
+    async claimDomain(domain, orgId) {
+      checkDomainInput(domain, orgId);
+      let answer: unknown;
+      try {
+        answer = await db.transaction(async (tx) => {
+          const found = await tx.execute<{ outcome: unknown }>(
+            sql`SELECT directory.claim_domain(${domain}, ${orgId}::uuid) AS outcome`,
+          );
+          return found.rows[0]?.outcome;
+        });
+      } catch (error) {
+        const state = sqlstateOf(error);
+        if (state === "P6002") throw new DirectoryDomainError("blocked");
+        if (state === "23503") throw new DirectoryDomainError("unknown_org");
+        throw error;
+      }
+      if (!isClaim(answer)) throw new DirectoryDomainError("invalid_result");
+      return answer;
+    },
+    async releaseDomain(domain, orgId) {
+      checkDomainInput(domain, orgId);
+      const answer = await db.transaction(async (tx) => {
+        const found = await tx.execute<{ outcome: unknown }>(
+          sql`SELECT directory.release_domain(${domain}, ${orgId}::uuid) AS outcome`,
+        );
+        return found.rows[0]?.outcome;
+      });
+      if (!isRelease(answer)) throw new DirectoryDomainError("invalid_result");
+      return answer;
     },
     close: () => db.close(),
   };

@@ -157,6 +157,8 @@ const ids: Readonly<Record<string, string>> = Object.freeze({
     "019b76da-a800-7686-9485-f9ecc38ae3d6",
   "role_permission/a/auditor/org.audit.read.org":
     "019b76da-a800-7669-83d9-243d88545925",
+  "role_permission/a/auditor/org.domain.read.org":
+    "019b76da-a800-7451-9363-d074789ff663",
   "role_permission/a/auditor/org.member.read.org":
     "019b76da-a800-76d8-995a-35320e73c2b5",
   "role_permission/a/auditor/org.organization.read.org":
@@ -773,6 +775,8 @@ const ids: Readonly<Record<string, string>> = Object.freeze({
     "019b76da-a800-74c7-8299-fe3fbd559c2b",
   "role_permission/b/auditor/org.audit.read.org":
     "019b76da-a800-70f6-9119-9049f5e4a2d6",
+  "role_permission/b/auditor/org.domain.read.org":
+    "019b76da-a800-735b-ac01-caf7c8ab0c45",
   "role_permission/b/auditor/org.member.read.org":
     "019b76da-a800-77c9-9aaf-0c5080279c5f",
   "role_permission/b/auditor/org.organization.read.org":

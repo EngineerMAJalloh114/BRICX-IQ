@@ -10,7 +10,7 @@
 // region configuration, P6-04 the adapter registry, P6-05 projects and
 // sites, P6-05d the rate limiter (before AuthModule: its IP guard runs
 // before the AuthGuard) and the shared Valkey client, P6-06c ownership
-// transfers and bulk invitations.
+// transfers and bulk invitations, P6-06d e-mail domain claims.
 import type { AdapterRegistry } from "@bricx/adapters/registry";
 import type { ApiConfig, OpenApiExposure } from "@bricx/config/api";
 import type { Database } from "@bricx/db/database";
@@ -43,6 +43,7 @@ import { AuditModule, DenialsModule } from "./modules/audit/public-api.js";
 import { AccessGrantsModule } from "./modules/access-grants/public-api.js";
 import { DevicesModule } from "./modules/devices/public-api.js";
 import { DirectoryModule } from "./modules/directory/public-api.js";
+import { DomainsModule } from "./modules/domains/public-api.js";
 import {
   OrganizationsModule,
   type OrganizationsModuleOptions,
@@ -148,6 +149,8 @@ export class AppModule {
         // P6-06c (ADR 0085): ownership transfers and bulk invitations.
         OwnershipTransfersModule,
         InvitationBatchesModule.forRoot(invitations),
+        // P6-06d (ADR 0086): e-mail domain claims.
+        DomainsModule,
         // new-module: modules (pnpm new-module adds a module above, P4-09)
       ],
       controllers: [...(options.extraControllers ?? [])],

@@ -58,4 +58,6 @@ export const OWNER_POLICY_TABLES: Readonly<Record<string, readonly string[]>> =
     // app.ownership_transfers_due() and app.invitation_batches_stale().
     "bricx.ownership_transfers": Object.freeze(["SELECT"]),
     "bricx.invitation_batches": Object.freeze(["SELECT"]),
+    // P6-06d (ADR 0086): SELECT only, for app.domains_due().
+    "bricx.org_domains": Object.freeze(["SELECT"]),
   });

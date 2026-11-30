@@ -57,6 +57,10 @@
       "types": "./src/directory.ts",
       "default": "./src/directory.ts"
     },
+    "./domains": {
+      "types": "./src/domains.ts",
+      "default": "./src/domains.ts"
+    },
     "./organizations": {
       "types": "./src/organizations.ts",
       "default": "./src/organizations.ts"

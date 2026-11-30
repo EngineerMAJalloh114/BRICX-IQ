@@ -1,0 +1,17 @@
+{
+  "roles": [
+    "postgres",
+    "bricx_owner",
+    "bricx_app",
+    "bricx_readonly",
+    "bricx_relay",
+    "powersync_repl",
+    "powersync_storage_owner",
+    "directory_owner",
+    "directory_reader",
+    "directory_writer"
+  ],
+  "schemas": ["public", "bricx", "extensions", "bricx_migrations", "app"],
+  "publications": ["powersync"],
+  "databases": ["postgres", "bricx_dev", "powersync_storage", "bricx_directory"]
+}

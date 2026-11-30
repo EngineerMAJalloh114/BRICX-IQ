@@ -161,6 +161,11 @@ describe("error envelope codes", () => {
       "ownership.transfer_required": 409,
       "invitation.bulk_running": 409,
       "invitation.bulk_quota": 429,
+      // P6-06d (ADR 0086, D7): count limits 409, the 24 h quota 429.
+      "email_domain.duplicate": 409,
+      "email_domain.not_allowed": 409,
+      "email_domain.limit_reached": 409,
+      "email_domain.claim_quota": 429,
     });
   });
 
@@ -270,6 +275,10 @@ describe("the namespaced error-code registry (P4-07)", () => {
       "ownership.transfer_required",
       "invitation.bulk_running",
       "invitation.bulk_quota",
+      "email_domain.duplicate",
+      "email_domain.not_allowed",
+      "email_domain.limit_reached",
+      "email_domain.claim_quota",
     ]);
     expect(new Set(ERROR_CODES).size).toBe(ERROR_CODES.length);
   });
@@ -287,7 +296,7 @@ describe("the namespaced error-code registry (P4-07)", () => {
   it("every namespaced key exists in en, fr and ar, is not a copy, takes no argument", () => {
     const namespaced = ERROR_CODES.filter((code) => code.includes("."));
     // 15 through P6-06; P6-06c (ADR 0085) adds 5.
-    expect(namespaced.length).toBe(20);
+    expect(namespaced.length).toBe(24);
     expect(
       keyProblems(
         namespaced.map((code) => ERROR_KEYS[code]),

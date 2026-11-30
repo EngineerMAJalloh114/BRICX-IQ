@@ -54,5 +54,9 @@
   "ownership.transfer_pending": "An ownership transfer is already waiting for an answer. Cancel it before starting another.",
   "ownership.transfer_required": "The owner role changes only through an ownership transfer.",
   "invitation.bulk_running": "Another bulk invitation is still being processed. Try again when it has finished.",
-  "invitation.bulk_quota": "This organisation has sent the most invitations allowed today. Try again tomorrow."
+  "invitation.bulk_quota": "This organisation has sent the most invitations allowed today. Try again tomorrow.",
+  "email_domain.duplicate": "This organisation already has an open claim for this domain.",
+  "email_domain.not_allowed": "This domain cannot be claimed: it is a public e-mail provider or a reserved name.",
+  "email_domain.limit_reached": "This organisation has the most domain claims allowed. Remove one before adding another.",
+  "email_domain.claim_quota": "This organisation has added the most domain claims allowed today. Try again later."
 }

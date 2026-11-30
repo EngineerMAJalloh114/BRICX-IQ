@@ -5,6 +5,7 @@
 // public API (CLAUDE.md rule 13). The writer is closed on shutdown.
 import type { DirectoryWriter } from "@bricx/db/directory";
 import { revokePendingInvitations } from "@bricx/db/invitations";
+import { endOrgDomains } from "@bricx/db/domains";
 import { cancelPendingTransfers } from "@bricx/db/ownership";
 import {
   type DynamicModule,
@@ -13,6 +14,7 @@ import {
   Module,
   type OnApplicationShutdown,
 } from "@nestjs/common";
+import { DOMAIN_ENDER } from "../../common/db/domain-ender.js";
 import { INVITATION_REVOKER } from "../../common/db/invitation-revoker.js";
 import { OWNERSHIP_CANCELLER } from "../../common/db/ownership-canceller.js";
 import { AuditModule } from "../audit/public-api.js";
@@ -66,6 +68,9 @@ export class OrganizationsModule {
         // P6-06c (ADR 0085): an archive cancels the pending ownership
         // transfer (org_archived), with the recipient's mfa check.
         { provide: OWNERSHIP_CANCELLER, useValue: cancelPendingTransfers },
+        // P6-06d (ADR 0086): an archive ends every open domain claim
+        // (org_archived) and queues each directory release.
+        { provide: DOMAIN_ENDER, useValue: endOrgDomains },
         { provide: CELL_ID, useValue: options.cellId },
         // A factory: Nest reads a useValue of undefined as no provider.
         { provide: ORGS_DIRECTORY_WRITER, useFactory: () => options.writer },

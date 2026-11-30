@@ -248,6 +248,7 @@
   },
   "devBootstrap": {
     "complete.json": [],
+    "missing-domain-writer.json": ["role directory_domain_writer"],
     "p2-01-volume.json": [
       "role bricx_owner",
       "role bricx_app",
@@ -258,6 +259,7 @@
       "role directory_owner",
       "role directory_reader",
       "role directory_writer",
+      "role directory_domain_writer",
       "schema bricx",
       "schema extensions",
       "schema bricx_migrations",
@@ -273,6 +275,7 @@
       "role directory_owner",
       "role directory_reader",
       "role directory_writer",
+      "role directory_domain_writer",
       "database bricx_directory"
     ]
   },
